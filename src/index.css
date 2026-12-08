@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-background: #151517;
+  --color-foreground: #f4f4f5;
+  --color-card: #1b1b1e;
+  --color-card-foreground: #f4f4f5;
+  --color-popover: #1f1f23;
+  --color-popover-foreground: #f4f4f5;
+  --color-primary: #2ee6b6;
+  --color-primary-foreground: #06251e;
+  --color-secondary: #232327;
+  --color-secondary-foreground: #e8e8ea;
+  --color-muted: #232327;
+  --color-muted-foreground: #9a9aa3;
+  --color-accent: #2a2a2f;
+  --color-accent-foreground: #f4f4f5;
+  --color-destructive: #f26f4a;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-input: rgba(255, 255, 255, 0.12);
+  --color-ring: #2ee6b6;
+  --radius-card: 1.5rem;
+}
+
+:root {
+  --primary: #2ee6b6;
+  --mint: #2ee6b6;
+  --amber: #f2b544;
+  --coral: #f26f4a;
+  --blue: #4d8df7;
+  --violet: #a78bfa;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  * { -webkit-tap-highlight-color: transparent; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, textarea, select { font: inherit; }
+  ::selection { background: rgba(46, 230, 182, 0.28); }
+  :focus-visible { outline: none; }
+}
+
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60rem 32rem at 85% -10%, rgba(46, 230, 182, 0.055), transparent 60%),
+    radial-gradient(48rem 30rem at 0% 8%, rgba(77, 141, 247, 0.05), transparent 60%),
+    #151517;
+}
+
+.glow-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background:
+    radial-gradient(125% 120% at 84% -12%, color-mix(in srgb, var(--glow, #2ee6b6) 34%, transparent) 0%, color-mix(in srgb, var(--glow, #2ee6b6) 13%, transparent) 32%, transparent 58%),
+    linear-gradient(180deg, #1e1e22 0%, #19191c 100%);
+  box-shadow: 0 28px 60px -40px rgba(0, 0, 0, 0.95);
+}
+.glow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 28%);
+}
+
+.surface {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #1b1b1e;
+}
+
+.field {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #202024;
+  padding: 0.7rem 0.85rem;
+  color: #f4f4f5;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.field::placeholder { color: #6f6f78; }
+.field:focus {
+  border-color: rgba(46, 230, 182, 0.55);
+  box-shadow: 0 0 0 3px rgba(46, 230, 182, 0.12);
+}
+.field:disabled { opacity: 0.55; }
+select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #9a9aa3 50%), linear-gradient(135deg, #9a9aa3 50%, transparent 50%); background-position: calc(100% - 18px) calc(50% + 1px), calc(100% - 13px) calc(50% + 1px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 2rem; }
+textarea.field { resize: vertical; min-height: 4.5rem; }
+input[type="time"].field, input[type="datetime-local"].field, input[type="date"].field { min-height: 2.75rem; }
+input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-local"]::-webkit-calendar-picker-indicator, input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.75); opacity: 0.7; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
+@media (min-width: 1024px) { .pb-safe { padding-bottom: 2.5rem; } }
+
+@keyframes sheet-in { from { opacity: 0; transform: translateY(18px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.animate-sheet { animation: sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.animate-fade { animation: fade-in 160ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet, .animate-fade { animation: none; }
+}

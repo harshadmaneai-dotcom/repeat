@@ -1,0 +1,278 @@
+import { useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { addDays } from "date-fns";
+import { Check, ChevronLeft, ChevronRight, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
+import { db } from "../../lib/db";
+import { formatDayHeading, fromDateKey, lastNDays, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
+import { addWater, deleteWaterPreset, saveWaterPreset } from "../../lib/repo";
+import { formatAmount, groupByDate, progressForDate, waterStats } from "../../lib/stats";
+import type { Activity, WaterPreset } from "../../lib/types";
+import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
+import { DayTimeline } from "../../components/tracker/DayTimeline";
+import { PageHeader, Pill, StatTile } from "../../components/ui/misc";
+import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
+import { Button, IconButton } from "../../components/ui/button";
+import { ErrorText, Field, Input } from "../../components/ui/field";
+import { Progress } from "../../components/ui/progress";
+import { Sheet } from "../../components/ui/sheet";
+import { cn } from "../../lib/utils";
+
+export function WaterPage() {
+  const water = useLiveQuery(() => db.disciplines.get("water"), [], undefined);
+  const activities = useLiveQuery(() => db.activities.where("disciplineId").equals("water").toArray(), [], []);
+  const presets = useLiveQuery(() => db.waterPresets.orderBy("sortOrder").toArray(), [], []);
+  const books = useLiveQuery(() => db.books.toArray(), [], []);
+  const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const [selected, setSelected] = useState(todayKey());
+  const [custom, setCustom] = useState("");
+  const [flash, setFlash] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Activity | null>(null);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetForm, setPresetForm] = useState<{ id?: string; label: string; amount: string }>({ label: "", amount: "" });
+
+  const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
+  const grouped = useMemo(() => groupByDate(activities), [activities]);
+  const disciplinesById = useMemo(() => (water ? new Map([[water.id, water]]) : new Map()), [water]);
+  const booksById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
+  const progress = water ? progressForDate(water, grouped, selected, weekStartsOn) : null;
+  const dayEntries = grouped.get(selected) ?? [];
+  const recent = lastNDays(30, selected);
+  const stats = waterStats(activities.filter((activity) => activity.localDate >= recent[0]!), 30);
+
+  const announce = (message: string) => {
+    setFlash(message);
+    setError(null);
+    window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3000);
+  };
+
+  const quickAdd = async (amount: number, label: string) => {
+    if (!water) return;
+    try {
+      await addWater(water.id, amount, label);
+      announce(`${amount} ml added`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add water.");
+    }
+  };
+
+  const addCustom = async () => {
+    const amount = Number(custom);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Enter an amount in millilitres.");
+      return;
+    }
+    await quickAdd(amount, "Custom");
+    setCustom("");
+  };
+
+  const savePreset = async () => {
+    try {
+      await saveWaterPreset({ id: presetForm.id, label: presetForm.label, amountMl: Number(presetForm.amount) });
+      setPresetForm({ label: "", amount: "" });
+      announce("Cup saved");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that cup.");
+    }
+  };
+
+  const removePreset = async (preset: WaterPreset) => {
+    try {
+      await deleteWaterPreset(preset.id);
+      announce(`${preset.label} removed`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove that cup.");
+    }
+  };
+
+  if (!water || !progress) {
+    return <Card>Water tracking is unavailable.</Card>;
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Discipline"
+        title="Water"
+        description={`${water.description} Target ${formatAmount(progress.target, "ml")} a day.`}
+        action={
+          <Button variant="secondary" size="sm" onClick={() => setPresetsOpen(true)}>
+            <Pencil size={13} /> Cups
+          </Button>
+        }
+      />
+
+      <GlowCard color={water.color} className="p-5">
+        <div className="relative z-10">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              <IconButton label="Previous day" onClick={() => setSelected(toDateKey(addDays(fromDateKey(selected), -1)))}>
+                <ChevronLeft size={16} />
+              </IconButton>
+              <div className="text-center">
+                <p className="text-[12.5px] font-medium text-white/80">{relativeDayLabel(selected)}</p>
+                <p className="text-[10px] text-white/30">{formatDayHeading(selected)}</p>
+              </div>
+              <IconButton
+                label="Next day"
+                disabled={selected === todayKey()}
+                onClick={() => setSelected(toDateKey(addDays(fromDateKey(selected), 1)))}
+                className="disabled:opacity-20"
+              >
+                <ChevronRight size={16} />
+              </IconButton>
+            </div>
+            {selected !== todayKey() ? (
+              <Button variant="ghost" size="sm" onClick={() => setSelected(todayKey())}>
+                Today
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="mt-4 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">Water today</p>
+              <p className="mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em] text-white">
+                {formatAmount(progress.current, "ml")}
+              </p>
+              <p className="mt-1.5 text-[11.5px] text-white/40">of {formatAmount(progress.target, "ml")}</p>
+            </div>
+            <Pill tone={progress.met ? "success" : "neutral"}>
+              {progress.met ? <><Check size={10} /> Target met</> : `${Math.round((progress.current / progress.target) * 100)}%`}
+            </Pill>
+          </div>
+
+          <Progress value={progress.pct} color={water.color} className="mt-4" height={6} />
+          <p className="mt-2 text-[10.5px] text-white/30">
+            {progress.met ? "A repeatable day, banked." : `${formatAmount(Math.max(0, progress.target - progress.current), "ml")} to go`}
+          </p>
+        </div>
+      </GlowCard>
+
+      <div className="grid grid-cols-3 gap-2">
+        <StatTile label="30-day avg" value={formatAmount(stats.avgDailyMl, "ml")} note="per day" />
+        <StatTile label="Best day" value={formatAmount(stats.bestDayMl, "ml")} />
+        <StatTile label="30-day total" value={formatAmount(stats.totalMl, "ml")} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+        <Card className="p-4 sm:p-5">
+          <SectionHeader
+            title="Add water"
+            description="Tap a cup to log it with the current time."
+            action={<Pill>{presets.length} cups</Pill>}
+          />
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {presets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => void quickAdd(preset.amountMl, preset.label)}
+                className="group flex flex-col items-center gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-2 py-3.5 transition-all hover:border-[#2ee6b6]/30 hover:bg-[#2ee6b6]/[0.06] active:scale-[0.98]"
+              >
+                <Droplets size={16} className="text-[#2ee6b6]/70" />
+                <span className="text-[14px] font-semibold text-white/90">{preset.amountMl} ml</span>
+                <span className="max-w-full truncate text-[9.5px] text-white/35">{preset.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 flex gap-2">
+            <Input
+              type="number"
+              min="1"
+              inputMode="numeric"
+              placeholder="Custom amount (ml)"
+              value={custom}
+              onChange={(event) => setCustom(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void addCustom();
+              }}
+            />
+            <Button onClick={() => void addCustom()} className="shrink-0">
+              <Plus size={15} /> Add
+            </Button>
+          </div>
+
+          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#6df3d2]" : "text-transparent")}>
+            {flash ?? "."}
+          </div>
+          <ErrorText>{error}</ErrorText>
+        </Card>
+
+        <Card className="p-4 sm:p-5">
+          <SectionHeader
+            title={selected === todayKey() ? "Today's entries" : `Entries · ${relativeDayLabel(selected)}`}
+            description={dayEntries.length ? "Tap an entry to edit its amount or time." : "Individual glasses appear here."}
+          />
+          <div className="mt-3">
+            <DayTimeline
+              activities={dayEntries}
+              disciplinesById={disciplinesById}
+              booksById={booksById}
+              onSelect={setEditing}
+              showGaps={false}
+              emptyLabel="No water logged for this day."
+            />
+          </div>
+        </Card>
+      </div>
+
+      <Sheet
+        open={presetsOpen}
+        onClose={() => setPresetsOpen(false)}
+        title="Cup sizes"
+        description="These are shortcuts only. Every glass is saved as its own record."
+      >
+        <div className="space-y-2">
+          {presets.map((preset) => (
+            <div key={preset.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium text-white/85">{preset.label}</p>
+                <p className="text-[11px] text-white/35">{preset.amountMl} ml</p>
+              </div>
+              <div className="flex shrink-0">
+                <IconButton label={`Edit ${preset.label}`} onClick={() => setPresetForm({ id: preset.id, label: preset.label, amount: String(preset.amountMl) })}>
+                  <Pencil size={14} />
+                </IconButton>
+                <IconButton label={`Delete ${preset.label}`} tone="danger" onClick={() => void removePreset(preset)}>
+                  <Trash2 size={14} />
+                </IconButton>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+          <p className="text-[12.5px] font-medium text-white/70">{presetForm.id ? "Edit cup" : "New cup"}</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Field label="Name">
+              <Input value={presetForm.label} placeholder="Small glass" onChange={(event) => setPresetForm({ ...presetForm, label: event.target.value })} />
+            </Field>
+            <Field label="Amount (ml)">
+              <Input type="number" min="1" inputMode="numeric" value={presetForm.amount} placeholder="150" onChange={(event) => setPresetForm({ ...presetForm, amount: event.target.value })} />
+            </Field>
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            {presetForm.id ? (
+              <Button variant="ghost" size="sm" onClick={() => setPresetForm({ label: "", amount: "" })}>
+                Cancel edit
+              </Button>
+            ) : null}
+            <Button size="sm" onClick={() => void savePreset()}>
+              {presetForm.id ? "Save cup" : "Add cup"}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
+
+      <ActivityEditorSheet
+        activity={editing}
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        disciplinesById={disciplinesById}
+        booksById={booksById}
+      />
+    </div>
+  );
+}

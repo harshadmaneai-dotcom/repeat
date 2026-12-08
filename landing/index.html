@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Repeat — Consistency beats intensity</title>
+    <meta
+      name="description"
+      content="Repeat is a calm tracker for water, meals, meditation, reading, exercise and any discipline you invent. Track in seconds, see the streaks add up, and keep your history in sync."
+    />
+    <meta name="theme-color" content="#151517" />
+    <meta property="og:title" content="Repeat — Consistency beats intensity" />
+    <meta
+      property="og:description"
+      content="Don't chase perfect days. Build repeatable ones. Water, meals, meditation, reading, exercise and custom disciplines in one quiet app."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #151517;
+        --card: #1b1b1e;
+        --line: rgba(255, 255, 255, 0.08);
+        --text: #f4f4f5;
+        --muted: #9a9aa3;
+        --mint: #2ee6b6;
+        --amber: #f2b544;
+        --coral: #f26f4a;
+        --blue: #4d8df7;
+        --violet: #a78bfa;
+        --max: 1120px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.6;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .glow {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background:
+          radial-gradient(55rem 30rem at 82% -8%, rgba(46, 230, 182, 0.16), transparent 62%),
+          radial-gradient(46rem 28rem at 4% 4%, rgba(77, 141, 247, 0.12), transparent 62%),
+          radial-gradient(40rem 26rem at 50% 42%, rgba(167, 139, 250, 0.08), transparent 65%);
+      }
+      .wrap {
+        width: 100%;
+        max-width: var(--max);
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+      header.nav {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        backdrop-filter: blur(18px);
+        background: rgba(21, 21, 23, 0.72);
+        border-bottom: 1px solid var(--line);
+      }
+      .nav-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        height: 64px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 12px;
+        background: var(--mint);
+        color: #06251e;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        box-shadow: 0 10px 28px -14px rgba(46, 230, 182, 0.9);
+      }
+      .brand span {
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+      nav.links {
+        display: none;
+        gap: 26px;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      nav.links a:hover {
+        color: var(--text);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 13px;
+        padding: 11px 18px;
+        font-size: 13.5px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+        white-space: nowrap;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn-primary {
+        background: var(--mint);
+        color: #06251e;
+        box-shadow: 0 16px 40px -22px rgba(46, 230, 182, 0.95);
+      }
+      .btn-primary:hover {
+        background: #4ff0c6;
+      }
+      .btn-ghost {
+        border-color: var(--line);
+        color: rgba(244, 244, 245, 0.82);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .btn-ghost:hover {
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .hero {
+        padding: 64px 0 40px;
+      }
+      .hero-grid {
+        display: grid;
+        gap: 48px;
+        align-items: center;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border: 1px solid rgba(46, 230, 182, 0.28);
+        background: rgba(46, 230, 182, 0.08);
+        color: #7defd2;
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 11.5px;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+      h1 {
+        font-size: clamp(2.15rem, 6vw, 3.6rem);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+        margin: 18px 0 0;
+        font-weight: 600;
+      }
+      h1 em {
+        font-style: normal;
+        background: linear-gradient(96deg, #2ee6b6, #7fdcff 52%, #a78bfa);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .lede {
+        margin-top: 16px;
+        font-size: clamp(0.95rem, 2.2vw, 1.06rem);
+        color: rgba(244, 244, 245, 0.62);
+        max-width: 46ch;
+      }
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 26px;
+      }
+      .fineprint {
+        margin-top: 14px;
+        font-size: 12px;
+        color: rgba(244, 244, 245, 0.34);
+      }
+      /* device mock */
+      .device {
+        position: relative;
+        margin: 0 auto;
+        width: min(320px, 88vw);
+        border-radius: 40px;
+        padding: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: linear-gradient(180deg, #232327, #131315);
+        box-shadow: 0 60px 120px -60px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.02);
+      }
+      .screen {
+        border-radius: 30px;
+        background: #151517;
+        padding: 18px 14px 16px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .screen-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10.5px;
+        color: rgba(255, 255, 255, 0.35);
+        margin-bottom: 12px;
+      }
+      .screen-title {
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .screen-sub {
+        font-size: 10.5px;
+        color: rgba(255, 255, 255, 0.32);
+        margin-top: 2px;
+      }
+      .streak {
+        display: flex;
+        gap: 6px;
+        margin: 13px 0 14px;
+      }
+      .streak i {
+        flex: 1;
+        height: 5px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .streak i.on {
+        background: var(--mint);
+      }
+      .gcard {
+        position: relative;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        padding: 12px 13px;
+        margin-bottom: 9px;
+        overflow: hidden;
+        background:
+          radial-gradient(120% 120% at 88% -30%, var(--tint) 0%, transparent 58%),
+          linear-gradient(180deg, #1e1e22, #19191c);
+      }
+      .gcard-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .gcard h4 {
+        margin: 0;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .gcard p {
+        margin: 3px 0 0;
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.36);
+      }
+      .dot {
+        width: 24px;
+        height: 24px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        background: rgba(255, 255, 255, 0.07);
+      }
+      .bar {
+        margin-top: 9px;
+        height: 5px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+      .bar span {
+        display: block;
+        height: 100%;
+        border-radius: 99px;
+        background: var(--bar);
+      }
+      .pct {
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.42);
+        margin-top: 5px;
+        display: flex;
+        justify-content: space-between;
+      }
+      /* sections */
+      section {
+        padding: 58px 0;
+      }
+      .sec-head {
+        max-width: 620px;
+        margin-bottom: 30px;
+      }
+      h2 {
+        font-size: clamp(1.5rem, 4vw, 2.1rem);
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        margin: 0;
+        font-weight: 600;
+      }
+      .sec-head p {
+        color: rgba(244, 244, 245, 0.5);
+        margin: 12px 0 0;
+        font-size: 14.5px;
+      }
+      .grid3 {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: 1fr;
+      }
+      .feature {
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+        padding: 20px;
+      }
+      .feature .ico {
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        margin-bottom: 12px;
+        background: rgba(46, 230, 182, 0.12);
+        color: var(--mint);
+      }
+      .feature h3 {
+        margin: 0;
+        font-size: 14.5px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .feature p {
+        margin: 7px 0 0;
+        font-size: 13px;
+        line-height: 1.62;
+        color: rgba(244, 244, 245, 0.48);
+      }
+      /* download */
+      .dl-card {
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: 26px;
+        background:
+          radial-gradient(90% 130% at 92% -20%, rgba(46, 230, 182, 0.16), transparent 60%),
+          linear-gradient(180deg, #1c1c20, #17171a);
+      }
+      .dl-grid {
+        display: grid;
+        gap: 22px;
+        align-items: center;
+      }
+      .dl-card h3 {
+        margin: 0;
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+        font-weight: 600;
+      }
+      .dl-card p {
+        color: rgba(244, 244, 245, 0.5);
+        font-size: 13.5px;
+        margin: 8px 0 0;
+      }
+      .dl-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 16px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 11px;
+        color: rgba(244, 244, 245, 0.5);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .other {
+        display: grid;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      .other a {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 13px 15px;
+        font-size: 13px;
+        color: rgba(244, 244, 245, 0.78);
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .other a:hover {
+        border-color: rgba(255, 255, 255, 0.18);
+      }
+      .other small {
+        display: block;
+        color: rgba(244, 244, 245, 0.34);
+        font-size: 11px;
+        margin-top: 1px;
+      }
+      .other .arrow {
+        color: rgba(244, 244, 245, 0.3);
+        font-size: 15px;
+      }
+      .note {
+        margin-top: 14px;
+        font-size: 11.5px;
+        color: rgba(244, 244, 245, 0.3);
+        line-height: 1.6;
+      }
+      /* faq */
+      details {
+        border-bottom: 1px solid var(--line);
+        padding: 16px 2px;
+      }
+      summary {
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        list-style: none;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: "+";
+        color: rgba(255, 255, 255, 0.3);
+        font-weight: 400;
+      }
+      details[open] summary::after {
+        content: "–";
+      }
+      details p {
+        margin: 9px 0 0;
+        font-size: 13px;
+        line-height: 1.7;
+        color: rgba(244, 244, 245, 0.45);
+        max-width: 70ch;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 30px 0 46px;
+        font-size: 12px;
+        color: rgba(244, 244, 245, 0.32);
+      }
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .foot a:hover {
+        color: var(--text);
+      }
+      @media (min-width: 720px) {
+        .grid3 {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .dl-grid {
+          grid-template-columns: 1.15fr 0.85fr;
+        }
+        nav.links {
+          display: flex;
+        }
+      }
+      @media (min-width: 980px) {
+        .hero {
+          padding: 86px 0 54px;
+        }
+        .hero-grid {
+          grid-template-columns: 1.06fr 0.94fr;
+        }
+        .grid3 {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .device {
+          width: 330px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top">
+          <span class="mark">R</span>
+          <span>Repeat</span>
+        </a>
+        <nav class="links" aria-label="Sections">
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="#questions">Questions</a>
+        </nav>
+        <a class="btn btn-primary" href="#download">Get the app</a>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <span class="eyebrow">Free · No ads · Works offline</span>
+            <h1>Don't chase perfect days.<br /><em>Build repeatable ones.</em></h1>
+            <p class="lede">
+              Repeat keeps water, meals, meditation, reading, exercise and any discipline you invent in one calm
+              place. Log a day in seconds, then watch the history add up.
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="downloads/repeat-1.0.0.apk" download>Download for Android</a>
+              <a class="btn btn-ghost" href="#download">Other platforms</a>
+            </div>
+            <p class="fineprint">Android 7.0 and newer · v1.0.0 · your history stays yours</p>
+          </div>
+
+          <div class="device" aria-hidden="true">
+            <div class="screen">
+              <div class="screen-head">
+                <span>Tuesday</span>
+                <span>12 weeks tracked</span>
+              </div>
+              <div class="screen-title">Today</div>
+              <div class="screen-sub">5 disciplines · 3 already logged</div>
+              <div class="streak">
+                <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+                <i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+
+              <div class="gcard" style="--tint: rgba(46, 230, 182, 0.3); --bar: #2ee6b6">
+                <div class="gcard-top">
+                  <div>
+                    <h4>Water</h4>
+                    <p>1 750 of 2 500 ml</p>
+                  </div>
+                  <span class="dot">◍</span>
+                </div>
+                <div class="bar"><span style="width: 70%"></span></div>
+                <div class="pct"><span>70%</span><span>+ 250 ml</span></div>
+              </div>
+
+              <div class="gcard" style="--tint: rgba(167, 139, 250, 0.3); --bar: #a78bfa">
+                <div class="gcard-top">
+                  <div>
+                    <h4>Meditation</h4>
+                    <p>10 of 10 min</p>
+                  </div>
+                  <span class="dot">✳</span>
+                </div>
+                <div class="bar"><span style="width: 100%"></span></div>
+                <div class="pct"><span>Done for today</span><span>✓</span></div>
+              </div>
+
+              <div class="gcard" style="--tint: rgba(242, 181, 68, 0.28); --bar: #f2b544">
+                <div class="gcard-top">
+                  <div>
+                    <h4>Meals</h4>
+                    <p>2 of 3 logged</p>
+                  </div>
+                  <span class="dot">◗</span>
+                </div>
+                <div class="bar"><span style="width: 66%"></span></div>
+                <div class="pct"><span>Dinner left</span><span>+ log</span></div>
+              </div>
+
+              <div class="gcard" style="--tint: rgba(77, 141, 247, 0.28); --bar: #4d8df7">
+                <div class="gcard-top">
+                  <div>
+                    <h4>Reading</h4>
+                    <p>14 of 20 pages</p>
+                  </div>
+                  <span class="dot">❏</span>
+                </div>
+                <div class="bar"><span style="width: 70%"></span></div>
+                <div class="pct"><span>6 pages left</span><span>+ pages</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Everything you repeat, in one quiet place</h2>
+            <p>
+              Five built-in disciplines start you off. Add your own and Repeat treats them as first-class: targets,
+              streaks, calendar and stats included.
+            </p>
+          </div>
+          <div class="grid3">
+            <div class="feature">
+              <div class="ico">◍</div>
+              <h3>Disciplines that fit</h3>
+              <p>
+                Numeric, one-tap events, timed sessions, duration totals or anything custom — with daily or weekly
+                targets and an optional days-per-week rule.
+              </p>
+            </div>
+            <div class="feature">
+              <div class="ico">▤</div>
+              <h3>One honest calendar</h3>
+              <p>
+                Day, week and month views built from a single activity log. Every entry is editable, so a mistake
+                never becomes permanent history.
+              </p>
+            </div>
+            <div class="feature">
+              <div class="ico">◫</div>
+              <h3>Stats that don't flatter</h3>
+              <p>
+                A consistency heatmap plus per-discipline streaks, best days and weekly progress. Nothing is padded
+                to look better than it was.
+              </p>
+            </div>
+            <div class="feature">
+              <div class="ico">◷</div>
+              <h3>Timers that survive</h3>
+              <p>
+                Meditation or exercise timers keep counting correctly through a locked screen, a closed tab or a
+                full reload — because the elapsed time comes from timestamps.
+              </p>
+            </div>
+            <div class="feature">
+              <div class="ico">⟳</div>
+              <h3>Targets keep their history</h3>
+              <p>
+                Raise the water target and yesterday keeps its old bar. Every change is recorded from the day it
+                took effect, so past days never silently change.
+              </p>
+            </div>
+            <div class="feature">
+              <div class="ico">☁</div>
+              <h3>Yours, on every device</h3>
+              <p>
+                Track locally first — it works with no connection at all. Sign in and the same history follows you
+                to another phone or browser, kept separate per account.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="download">
+        <div class="wrap">
+          <div class="dl-card">
+            <div class="dl-grid">
+              <div>
+                <h3>Get Repeat</h3>
+                <p>Install it on Android, or open it in the browser and add it to your home screen.</p>
+                <div class="cta-row">
+                  <a class="btn btn-primary" href="downloads/repeat-1.0.0.apk" download>Download APK · v1.0.0</a>
+                </div>
+                <div class="dl-meta">
+                  <span class="chip">Android 7+</span>
+                  <span class="chip">~4 MB</span>
+                  <span class="chip">No account needed</span>
+                  <span class="chip">Offline</span>
+                </div>
+                <p class="note">
+                  Android may ask you to allow installing apps from your browser the first time. Repeat's updates
+                  keep your existing data — nothing is wiped to upgrade.
+                </p>
+              </div>
+              <div class="other">
+                <a href="#" data-web-app>
+                  <span> Open the web app <small>Any modern browser · installable PWA</small> </span>
+                  <span class="arrow">→</span>
+                </a>
+                <a href="#questions">
+                  <span> How updates work <small>You always choose when to install</small> </span>
+                  <span class="arrow">→</span>
+                </a>
+                <a href="#questions">
+                  <span> Desktop builds <small>Windows installer in progress</small> </span>
+                  <span class="arrow">→</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="questions">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2>Questions</h2>
+          </div>
+          <details open>
+            <summary>Do I need an account?</summary>
+            <p>
+              No. Repeat starts working the moment it opens and stores everything on your device. An account is only
+              there for syncing between devices and keeping a copy in the cloud — you can skip it entirely and keep
+              tracking offline.
+            </p>
+          </details>
+          <details>
+            <summary>What happens to my data if I update?</summary>
+            <p>
+              Nothing is deleted. Updates replace the app, not your history, and every release keeps the same local
+              storage. You can also export a full JSON backup or a CSV at any time from Settings.
+            </p>
+          </details>
+          <details>
+            <summary>Can two people use the same phone?</summary>
+            <p>
+              Yes. Each account gets its own local database on the device, so signing in as someone else never shows
+              the previous person's history.
+            </p>
+          </details>
+          <details>
+            <summary>Does it work offline?</summary>
+            <p>
+              Always. Repeat writes to the device first and syncs later when a connection is available, so a flight
+              or a dead zone never blocks a log entry.
+            </p>
+          </details>
+          <details>
+            <summary>What is the APK, and is it safe?</summary>
+            <p>
+              The APK is the Android build of Repeat, installed directly rather than through an app store. It is the
+              same app as the web version, built from the public source repository.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <div class="brand">
+          <span class="mark" style="width: 26px; height: 26px; border-radius: 9px; font-size: 12px">R</span>
+          <span style="font-size: 13px; color: rgba(244, 244, 245, 0.55)">Repeat · v1.0.0</span>
+        </div>
+        <div style="display: flex; gap: 18px">
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="https://github.com/harshadmaneai-dotcom/repeat">Source</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // Point the web-app link at the deployed app on this same host when it is served together.
+      (function () {
+        var links = document.querySelectorAll("[data-web-app]");
+        var appUrl = window.REPEAT_WEB_URL || "app/";
+        links.forEach(function (link) {
+          link.setAttribute("href", appUrl);
+        });
+      })();
+    </script>
+  </body>
+</html>

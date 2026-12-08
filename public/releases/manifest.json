@@ -1,0 +1,22 @@
+{
+  "app": "repeat",
+  "channel": "stable",
+  "latest": {
+    "version": "1.0.0",
+    "releasedAt": "2026-12-07",
+    "minVersion": "1.0.0",
+    "notes": [
+      "Initial local-first release: water, meals, meditation, reading, exercise and custom disciplines.",
+      "Unified calendar and timeline, per-discipline statistics and consistency heatmap.",
+      "JSON backup, CSV export and validated restore.",
+      "Target history keeps past days scored against the target that was active then."
+    ]
+  },
+  "platforms": {
+    "web": {
+      "version": "1.0.0",
+      "releasedAt": "2026-12-07",
+      "notes": ["Installable PWA with offline support. New versions prompt before reloading."]
+    }
+  }
+}

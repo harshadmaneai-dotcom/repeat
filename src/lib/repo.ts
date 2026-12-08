@@ -1,0 +1,489 @@
+import { db, recordTombstone, stampSetting } from "./db";
+import { isoToLocalDate, nowIso, todayKey } from "./date";
+import { newId } from "./utils";
+import {
+  ValidationError,
+  validateActivityInput,
+  validateBookInput,
+  validateBookStatus,
+  validateDisciplineInput
+} from "./validation";
+import type {
+  ActiveTimer,
+  Activity,
+  ActivityPatch,
+  Book,
+  BookStatus,
+  Chapter,
+  Discipline,
+  NewActivity,
+  TargetPeriod,
+  TrackingType,
+  WaterPreset
+} from "./types";
+
+function asIso(value: string | Date | null | undefined): string | null {
+  if (value == null || value === "") return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) throw new ValidationError("That date and time is not valid.");
+  return date.toISOString();
+}
+
+export async function createActivity(input: NewActivity): Promise<Activity> {
+  validateActivityInput(input);
+  const discipline = await db.disciplines.get(input.disciplineId);
+  if (!discipline) throw new ValidationError("That discipline no longer exists.");
+  const occurredAt = input.occurredAt ? new Date(input.occurredAt) : new Date();
+  const occurredIso = occurredAt.toISOString();
+  const endedIso = asIso(input.endedAt);
+  if (endedIso && new Date(endedIso).getTime() < occurredAt.getTime()) {
+    throw new ValidationError("The end time must be after the start time.");
+  }
+  const now = nowIso();
+  const activity: Activity = {
+    id: newId(),
+    disciplineId: discipline.id,
+    tracking: discipline.tracking,
+    occurredAt: occurredIso,
+    localDate: isoToLocalDate(occurredIso),
+    endedAt: endedIso,
+    durationSec: input.durationSec ?? null,
+    value: input.value ?? null,
+    unit: input.unit ?? discipline.unit,
+    note: input.note?.trim() || null,
+    mealType: input.mealType ?? null,
+    bookId: input.bookId ?? null,
+    chapterId: input.chapterId ?? null,
+    pageStart: input.pageStart ?? null,
+    pageEnd: input.pageEnd ?? null,
+    pagesRead: input.pagesRead ?? null,
+    presetLabel: input.presetLabel ?? null,
+    extra: input.extra ?? null,
+    createdAt: now,
+    updatedAt: now,
+    source: input.source ?? "manual"
+  };
+  await db.activities.add(activity);
+  return activity;
+}
+
+export async function updateActivity(id: string, patch: ActivityPatch): Promise<Activity> {
+  const existing = await db.activities.get(id);
+  if (!existing) throw new ValidationError("That activity was not found.");
+  const occurredAt = patch.occurredAt ?? existing.occurredAt;
+  const merged: NewActivity = {
+    disciplineId: existing.disciplineId,
+    occurredAt,
+    endedAt: patch.endedAt !== undefined ? patch.endedAt : existing.endedAt,
+    durationSec: patch.durationSec !== undefined ? patch.durationSec : existing.durationSec,
+    value: patch.value !== undefined ? patch.value : existing.value,
+    unit: patch.unit !== undefined ? patch.unit : existing.unit,
+    note: patch.note !== undefined ? patch.note : existing.note,
+    mealType: patch.mealType !== undefined ? patch.mealType : existing.mealType,
+    bookId: patch.bookId !== undefined ? patch.bookId : existing.bookId,
+    chapterId: patch.chapterId !== undefined ? patch.chapterId : existing.chapterId,
+    pageStart: patch.pageStart !== undefined ? patch.pageStart : existing.pageStart,
+    pageEnd: patch.pageEnd !== undefined ? patch.pageEnd : existing.pageEnd,
+    pagesRead: patch.pagesRead !== undefined ? patch.pagesRead : existing.pagesRead,
+    presetLabel: patch.presetLabel !== undefined ? patch.presetLabel : existing.presetLabel,
+    extra: patch.extra !== undefined ? patch.extra : existing.extra
+  };
+  validateActivityInput(merged);
+  const occurredIso = new Date(merged.occurredAt!).toISOString();
+  const next: Activity = {
+    ...existing,
+    ...patch,
+    occurredAt: occurredIso,
+    localDate: isoToLocalDate(occurredIso),
+    updatedAt: nowIso()
+  };
+  await db.activities.put(next);
+  if (next.bookId) await syncBookProgress(next.bookId);
+  return next;
+}
+
+export async function deleteActivity(id: string): Promise<void> {
+  const existing = await db.activities.get(id);
+  await db.activities.delete(id);
+  await recordTombstone("activities", id);
+  if (existing?.bookId) await syncBookProgress(existing.bookId);
+}
+
+export async function logMeal(disciplineId: string, mealType: Activity["mealType"], note?: string, at?: string): Promise<Activity> {
+  const occurredAt = at ? new Date(at).toISOString() : nowIso();
+  const localDate = isoToLocalDate(occurredAt);
+  const recent = await db.activities
+    .where("disciplineId")
+    .equals(disciplineId)
+    .and((item) => item.localDate === localDate && item.mealType === mealType)
+    .toArray();
+  const duplicate = recent.find((item) => Date.now() - new Date(item.createdAt).getTime() < 45_000);
+  if (duplicate) return duplicate;
+  return createActivity({
+    disciplineId,
+    occurredAt,
+    mealType,
+    note: note ?? null,
+    value: 1,
+    source: "quick"
+  });
+}
+
+export async function addWater(disciplineId: string, amountMl: number, presetLabel?: string, at?: string): Promise<Activity> {
+  if (!Number.isFinite(amountMl) || amountMl <= 0 || amountMl > 5000) {
+    throw new ValidationError("Enter a water amount between 1 and 5000 ml.");
+  }
+  return createActivity({
+    disciplineId,
+    occurredAt: at ?? nowIso(),
+    value: Math.round(amountMl),
+    unit: "ml",
+    presetLabel: presetLabel ?? null,
+    source: "quick"
+  });
+}
+
+export async function listWaterPresets(): Promise<WaterPreset[]> {
+  return db.waterPresets.orderBy("sortOrder").toArray();
+}
+
+export async function saveWaterPreset(preset: { id?: string; label: string; amountMl: number }): Promise<WaterPreset> {
+  const label = preset.label.trim();
+  const amountMl = Math.round(Number(preset.amountMl));
+  if (!label) throw new ValidationError("Give the cup a name.");
+  if (!Number.isFinite(amountMl) || amountMl < 1 || amountMl > 5000) throw new ValidationError("Cup size must be between 1 and 5000 ml.");
+  const existing = preset.id ? await db.waterPresets.get(preset.id) : undefined;
+  const row: WaterPreset = {
+    id: existing?.id ?? newId(),
+    label: label.slice(0, 30),
+    amountMl,
+    sortOrder: existing?.sortOrder ?? Date.now(),
+    createdAt: existing?.createdAt ?? nowIso()
+  };
+  await db.waterPresets.put(row);
+  return row;
+}
+
+export async function deleteWaterPreset(id: string): Promise<void> {
+  await db.waterPresets.delete(id);
+  await recordTombstone("water_presets", id);
+}
+
+export interface DisciplineFormValues {
+  name: string;
+  description: string;
+  icon: string;
+  color: string;
+  tracking: TrackingType;
+  unit: string;
+  amount: number;
+  period: TargetPeriod;
+  daysPerWeek: number | null;
+}
+
+export async function createDiscipline(values: DisciplineFormValues): Promise<Discipline> {
+  const clean = validateDisciplineInput(values);
+  const all = await db.disciplines.toArray();
+  const now = nowIso();
+  const row: Discipline = {
+    id: newId(),
+    name: clean.name,
+    description: values.description.trim(),
+    icon: values.icon,
+    color: values.color,
+    tracking: clean.tracking,
+    kind: "custom",
+    unit: clean.unit,
+    targetHistory: [
+      {
+        effectiveFrom: todayKey(),
+        amount: clean.amount,
+        period: clean.period,
+        unit: clean.unit,
+        daysPerWeek: clean.daysPerWeek
+      }
+    ],
+    enabled: true,
+    sortOrder: Math.max(0, ...all.map((item) => item.sortOrder)) + 10,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null
+  };
+  await db.disciplines.add(row);
+  return row;
+}
+
+export async function updateDiscipline(id: string, values: DisciplineFormValues): Promise<Discipline> {
+  const existing = await db.disciplines.get(id);
+  if (!existing) throw new ValidationError("That discipline was not found.");
+  const clean = validateDisciplineInput(values);
+  const latest = existing.targetHistory[existing.targetHistory.length - 1];
+  const targetChanged =
+    !latest ||
+    latest.amount !== clean.amount ||
+    latest.period !== clean.period ||
+    latest.unit !== clean.unit ||
+    latest.daysPerWeek !== clean.daysPerWeek;
+  const targetHistory = targetChanged
+    ? [
+        ...existing.targetHistory,
+        {
+          effectiveFrom: todayKey(),
+          amount: clean.amount,
+          period: clean.period,
+          unit: clean.unit,
+          daysPerWeek: clean.daysPerWeek
+        }
+      ]
+    : existing.targetHistory;
+  const next: Discipline = {
+    ...existing,
+    name: clean.name,
+    description: values.description.trim(),
+    icon: values.icon,
+    color: values.color,
+    tracking: clean.tracking,
+    unit: clean.unit,
+    targetHistory,
+    updatedAt: nowIso()
+  };
+  await db.disciplines.put(next);
+  return next;
+}
+
+export async function setDisciplineEnabled(id: string, enabled: boolean): Promise<void> {
+  await db.disciplines.update(id, { enabled, archivedAt: enabled ? null : nowIso(), updatedAt: nowIso() });
+}
+
+export async function deleteDiscipline(id: string): Promise<void> {
+  const discipline = await db.disciplines.get(id);
+  if (!discipline) return;
+  if (discipline.kind === "builtin") {
+    await setDisciplineEnabled(id, false);
+    return;
+  }
+  await db.transaction("rw", db.disciplines, db.activities, async () => {
+    await db.activities.where("disciplineId").equals(id).delete();
+    await db.disciplines.delete(id);
+  });
+  await recordTombstone("disciplines", id);
+}
+
+export async function reorderDisciplines(ids: string[]): Promise<void> {
+  await db.transaction("rw", db.disciplines, async () => {
+    await Promise.all(ids.map((id, index) => db.disciplines.update(id, { sortOrder: index * 10 })));
+  });
+}
+
+export async function createBook(input: { title: string; author: string; totalPages: number; status: BookStatus; coverUrl?: string | null }): Promise<Book> {
+  const clean = validateBookInput(input);
+  const status = validateBookStatus(input.status);
+  const now = nowIso();
+  const book: Book = {
+    id: newId(),
+    title: clean.title,
+    author: clean.author,
+    totalPages: clean.totalPages,
+    coverUrl: input.coverUrl?.trim() || null,
+    status,
+    startedOn: status === "reading" ? todayKey() : null,
+    completedOn: status === "completed" ? todayKey() : null,
+    currentPage: status === "completed" ? clean.totalPages : 0,
+    createdAt: now,
+    updatedAt: now
+  };
+  await db.books.add(book);
+  return book;
+}
+
+export async function updateBook(id: string, patch: Partial<Pick<Book, "title" | "author" | "totalPages" | "coverUrl" | "status">>): Promise<Book> {
+  const book = await db.books.get(id);
+  if (!book) throw new ValidationError("That book was not found.");
+  const title = patch.title !== undefined ? patch.title.trim() : book.title;
+  if (!title) throw new ValidationError("Title is required.");
+  const totalPages = patch.totalPages !== undefined ? Math.round(Number(patch.totalPages)) : book.totalPages;
+  if (!Number.isFinite(totalPages) || totalPages < 1) throw new ValidationError("Total pages must be at least 1.");
+  const status = patch.status !== undefined ? validateBookStatus(patch.status) : book.status;
+  const next: Book = {
+    ...book,
+    title,
+    author: patch.author !== undefined ? patch.author.trim() : book.author,
+    totalPages,
+    coverUrl: patch.coverUrl !== undefined ? patch.coverUrl?.trim() || null : book.coverUrl,
+    status,
+    startedOn: status !== "want" ? book.startedOn ?? todayKey() : null,
+    completedOn: status === "completed" ? book.completedOn ?? todayKey() : status === "reading" ? null : book.completedOn,
+    updatedAt: nowIso()
+  };
+  await db.books.put(next);
+  return next;
+}
+
+export async function deleteBook(id: string): Promise<void> {
+  await db.transaction("rw", db.books, db.chapters, db.activities, async () => {
+    await db.activities.where("bookId").equals(id).modify({ bookId: null, chapterId: null });
+    await db.chapters.where("bookId").equals(id).delete();
+    await db.books.delete(id);
+  });
+  await recordTombstone("books", id);
+}
+
+export async function addChapter(input: { bookId: string; title: string; startPage?: number | null; endPage?: number | null }): Promise<Chapter> {
+  const title = input.title.trim();
+  if (!title) throw new ValidationError("Chapter title is required.");
+  const chapter: Chapter = {
+    id: newId(),
+    bookId: input.bookId,
+    title: title.slice(0, 80),
+    startPage: input.startPage ?? null,
+    endPage: input.endPage ?? null,
+    createdAt: nowIso()
+  };
+  await db.chapters.add(chapter);
+  return chapter;
+}
+
+export async function deleteChapter(id: string): Promise<void> {
+  await db.chapters.delete(id);
+  await recordTombstone("chapters", id);
+}
+
+async function syncBookProgress(bookId: string): Promise<void> {
+  const book = await db.books.get(bookId);
+  if (!book) return;
+  const sessions = await db.activities.where("bookId").equals(bookId).toArray();
+  const furthest = sessions.reduce((max, item) => Math.max(max, item.pageEnd ?? 0, item.pageStart ?? 0), 0);
+  const completed = furthest >= book.totalPages;
+  await db.books.update(bookId, {
+    currentPage: Math.min(furthest, book.totalPages),
+    status: completed && book.status !== "paused" ? "completed" : book.status,
+    completedOn: completed ? book.completedOn ?? todayKey() : null,
+    updatedAt: nowIso()
+  });
+}
+
+export async function logReadingSession(input: {
+  disciplineId: string;
+  bookId: string;
+  chapterId?: string | null;
+  pageStart: number;
+  pageEnd: number;
+  durationSec?: number | null;
+  note?: string;
+  occurredAt?: string;
+}): Promise<Activity> {
+  const book = await db.books.get(input.bookId);
+  if (!book) throw new ValidationError("That book was not found.");
+  if (input.pageEnd > book.totalPages) throw new ValidationError(`This book has ${book.totalPages} pages.`);
+  const pagesRead = input.pageEnd - input.pageStart;
+  if (pagesRead < 0) throw new ValidationError("The ending page must be after the starting page.");
+  const activity = await createActivity({
+    disciplineId: input.disciplineId,
+    occurredAt: input.occurredAt ?? nowIso(),
+    value: pagesRead,
+    unit: "pages",
+    note: input.note ?? null,
+    bookId: input.bookId,
+    chapterId: input.chapterId ?? null,
+    pageStart: input.pageStart,
+    pageEnd: input.pageEnd,
+    pagesRead,
+    durationSec: input.durationSec ?? null,
+    source: "quick"
+  });
+  if (!book.startedOn) await db.books.update(book.id, { startedOn: todayKey() });
+  if (book.status === "want") await db.books.update(book.id, { status: "reading", startedOn: book.startedOn ?? todayKey() });
+  await syncBookProgress(book.id);
+  return activity;
+}
+
+export async function getActiveTimer(): Promise<ActiveTimer | undefined> {
+  return db.activeTimers.get("active");
+}
+
+export async function startTimer(disciplineId: string): Promise<ActiveTimer> {
+  const existing = await getActiveTimer();
+  if (existing) throw new ValidationError("A timer is already in progress.");
+  const now = nowIso();
+  const timer: ActiveTimer = {
+    id: "active",
+    disciplineId,
+    sessionStartedAt: now,
+    runStartedAt: now,
+    accumulatedMs: 0,
+    state: "running",
+    pausedAt: null,
+    updatedAt: now
+  };
+  await db.activeTimers.put(timer);
+  return timer;
+}
+
+export function timerElapsedMs(timer: ActiveTimer, at = Date.now()): number {
+  const running = timer.state === "running" ? Math.max(0, at - new Date(timer.runStartedAt).getTime()) : 0;
+  return timer.accumulatedMs + running;
+}
+
+export async function pauseTimer(): Promise<ActiveTimer | undefined> {
+  const timer = await getActiveTimer();
+  if (!timer || timer.state !== "running") return timer;
+  const now = nowIso();
+  const next: ActiveTimer = {
+    ...timer,
+    accumulatedMs: timerElapsedMs(timer),
+    state: "paused",
+    pausedAt: now,
+    updatedAt: now
+  };
+  await db.activeTimers.put(next);
+  return next;
+}
+
+export async function resumeTimer(): Promise<ActiveTimer | undefined> {
+  const timer = await getActiveTimer();
+  if (!timer || timer.state !== "paused") return timer;
+  const now = nowIso();
+  const next: ActiveTimer = {
+    ...timer,
+    state: "running",
+    runStartedAt: now,
+    pausedAt: null,
+    updatedAt: now
+  };
+  await db.activeTimers.put(next);
+  return next;
+}
+
+export async function clearTimer(): Promise<void> {
+  await db.activeTimers.delete("active");
+}
+
+export async function saveTimerSession(timer: ActiveTimer): Promise<Activity> {
+  const endedAt = nowIso();
+  const durationSec = Math.max(0, Math.round(timerElapsedMs(timer) / 1000));
+  const activity = await createActivity({
+    disciplineId: timer.disciplineId,
+    occurredAt: timer.sessionStartedAt,
+    endedAt,
+    durationSec,
+    unit: "min",
+    source: "timer"
+  });
+  await clearTimer();
+  return activity;
+}
+
+export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const row = await db.settings.get(key);
+  return row ? (row.value as T) : fallback;
+}
+
+export async function setSetting(key: string, value: unknown): Promise<void> {
+  await db.settings.put({ key, value });
+  if (!key.startsWith("sync.")) await stampSetting(key);
+}
+
+export async function getWeekStart(): Promise<0 | 1> {
+  const value = await getSetting<string>("weekStart", "monday");
+  return value === "sunday" ? 0 : 1;
+}

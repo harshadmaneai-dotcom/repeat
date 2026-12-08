@@ -1,0 +1,16 @@
+node_modules
+dist
+.env
+.env.local
+.android-sdk
+.tools
+landing/dist
+release
+android/.gradle
+android/app/build
+android/local.properties
+*.log
+.DS_Store
+.cloud-attachments
+android/build
+android/capacitor-cordova-android-plugins/build

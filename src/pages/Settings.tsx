@@ -1,0 +1,354 @@
+import { useEffect, useRef, useState } from "react";
+import { Cloud, CloudOff, Download, FileJson, FileSpreadsheet, LogOut, RefreshCw, ShieldCheck, Upload, UserRound } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../lib/db";
+import { downloadBackup, downloadCsv, importBackup } from "../lib/backup";
+import { formatShortDate } from "../lib/date";
+import { platformLabel } from "../lib/platform";
+import { setSetting, updateDiscipline } from "../lib/repo";
+import { targetForDate } from "../lib/stats";
+import { checkForUpdates, getCurrentVersion, runUpdate } from "../lib/updates";
+import { useSession } from "../lib/auth";
+import { lastSyncedAt, syncNow } from "../lib/sync";
+import type { Discipline, TargetPeriod } from "../lib/types";
+import type { UpdateCheck } from "../lib/updates";
+import { PageHeader, Pill } from "../components/ui/misc";
+import { Card, SectionHeader } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { ErrorText, Field, Input, Select } from "../components/ui/field";
+import { cn } from "../lib/utils";
+
+type Draft = { amount: string; period: TargetPeriod };
+type ImportMode = "merge" | "replace";
+
+export function SettingsPage() {
+  const disciplines = useLiveQuery(() => db.disciplines.orderBy("sortOrder").toArray(), [], []);
+  const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const backupSetting = useLiveQuery(() => db.settings.get("lastBackupAt"), [], undefined);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(__APP_VERSION__);
+  const [update, setUpdate] = useState<UpdateCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [installMessage, setInstallMessage] = useState<string | null>(null);
+  const [importMode, setImportMode] = useState<ImportMode>("merge");
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [syncedAt, setSyncedAt] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const session = useSession();
+
+  const weekStart = weekSetting?.value === "sunday" ? "sunday" : "monday";
+  const lastBackup = typeof backupSetting?.value === "string" ? backupSetting.value : null;
+  const enabled = disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+
+  useEffect(() => {
+    void getCurrentVersion().then(setVersion).catch(() => setVersion(__APP_VERSION__));
+  }, []);
+
+  useEffect(() => {
+    void lastSyncedAt().then(setSyncedAt);
+  }, []);
+
+  const runSync = async () => {
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      const result = await syncNow();
+      setSyncedAt(result.at);
+      setSyncMessage(
+        `Synced: ${result.pushed} uploaded, ${result.pulled} updated, ${result.deleted} removed.`
+      );
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : "Sync failed. Try again when you are online.");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const draftFor = (discipline: Discipline): Draft => {
+    const saved = drafts[discipline.id];
+    if (saved) return saved;
+    const target = targetForDate(discipline, "9999-12-31");
+    return { amount: String(target.amount), period: target.period };
+  };
+
+  const changeDraft = (discipline: Discipline, patch: Partial<Draft>) => {
+    setDrafts((current) => ({ ...current, [discipline.id]: { ...draftFor(discipline), ...patch } }));
+    setSavedId(null);
+  };
+
+  const saveTarget = async (discipline: Discipline) => {
+    setError(null);
+    const draft = draftFor(discipline);
+    try {
+      const target = targetForDate(discipline, "9999-12-31");
+      await updateDiscipline(discipline.id, {
+        name: discipline.name,
+        description: discipline.description,
+        icon: discipline.icon,
+        color: discipline.color,
+        tracking: discipline.tracking,
+        unit: discipline.unit,
+        amount: Number(draft.amount),
+        period: draft.period,
+        daysPerWeek: target.daysPerWeek
+      });
+      setSavedId(discipline.id);
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[discipline.id];
+        return next;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That target could not be saved.");
+    }
+  };
+
+  const changeWeekStart = async (value: "monday" | "sunday") => {
+    try {
+      await setSetting("weekStart", value);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That preference could not be saved.");
+    }
+  };
+
+  const checkUpdates = async () => {
+    setChecking(true);
+    setInstallMessage(null);
+    try {
+      setUpdate(await checkForUpdates());
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const install = async () => {
+    if (!update?.download) return;
+    const result = await runUpdate(update.download);
+    setInstallMessage(result.message);
+  };
+
+  const runImport = async () => {
+    const file = fileRef.current?.files?.[0];
+    if (!file) {
+      setImportMessage("Choose a Repeat backup file first.");
+      return;
+    }
+    if (importMode === "replace" && !window.confirm("Replace all local data with this backup? This cannot be undone.")) return;
+    setImporting(true);
+    setImportMessage(null);
+    try {
+      const result = await importBackup(file, importMode);
+      setImportMessage(`Imported ${result.activities} activities and ${result.disciplines} disciplines.`);
+      if (fileRef.current) fileRef.current.value = "";
+    } catch (err) {
+      setImportMessage(err instanceof Error ? err.message : "That backup could not be imported.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Make it yours"
+        title="Settings"
+        description="Targets, data and updates. Your history is stored on this device first, then synced to your account."
+        action={<Pill tone="success"><ShieldCheck size={10} /> Local-first</Pill>}
+      />
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader
+          title="Targets"
+          description="Changes take effect today. Past days stay scored against the target that was active then, so history never silently changes."
+        />
+        <div className="mt-3 space-y-2">
+          {enabled.map((discipline) => {
+            const draft = draftFor(discipline);
+            return (
+              <div key={discipline.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12.5px] font-medium text-white/80">{discipline.name}</p>
+                  <p className="text-[10px] text-white/30">{discipline.unit} · {discipline.targetHistory.length} target {discipline.targetHistory.length === 1 ? "revision" : "revisions"}</p>
+                </div>
+                <Input
+                  type="number"
+                  min="0"
+                  inputMode="decimal"
+                  aria-label={`${discipline.name} target amount`}
+                  className="w-[5.5rem] py-1.5 text-[12px]"
+                  value={draft.amount}
+                  onChange={(event) => changeDraft(discipline, { amount: event.target.value })}
+                />
+                <Select
+                  aria-label={`${discipline.name} target period`}
+                  className="w-[6.5rem] py-1.5 text-[12px]"
+                  value={draft.period}
+                  onChange={(event) => changeDraft(discipline, { period: event.target.value as TargetPeriod })}
+                >
+                  <option value="daily">per day</option>
+                  <option value="weekly">per week</option>
+                </Select>
+                <Button size="sm" variant={savedId === discipline.id ? "secondary" : "outline"} onClick={() => void saveTarget(discipline)}>
+                  {savedId === discipline.id ? "Saved" : "Update"}
+                </Button>
+              </div>
+            );
+          })}
+          {!enabled.length ? <p className="text-[12px] text-white/35">Enable a discipline to set its target.</p> : null}
+        </div>
+        <ErrorText>{error}</ErrorText>
+      </Card>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader title="Preferences" description="How weeks and summaries are grouped." />
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field label="Week starts on" hint="Weekly targets and streak weeks follow this setting.">
+            <Select value={weekStart} onChange={(event) => void changeWeekStart(event.target.value === "sunday" ? "sunday" : "monday")}>
+              <option value="monday">Monday</option>
+              <option value="sunday">Sunday</option>
+            </Select>
+          </Field>
+          <Field label="Water cups" hint="Quick-add cup sizes are managed on the Water page.">
+            <div className="flex h-[42px] items-center text-[12px] text-white/40">Open Water → Manage cups to edit presets.</div>
+          </Field>
+        </div>
+      </Card>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader
+          title="Account"
+          description="Each account keeps its own history on this device and in the cloud. Signing in on another device brings it across."
+          action={
+            <Pill tone={session.email ? "success" : undefined}>
+              {session.email ? <Cloud size={10} /> : <CloudOff size={10} />}
+              {session.email ? "Synced" : session.guest ? "Offline" : "Local"}
+            </Pill>
+          }
+        />
+        <div className="mt-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+          {session.email ? (
+            <>
+              <div className="flex items-center gap-2">
+                <UserRound size={14} className="text-white/40" />
+                <p className="truncate text-[12.5px] font-medium text-white/80">{session.email}</p>
+              </div>
+              <p className="mt-1 text-[10.5px] text-white/30">
+                {syncedAt ? `Last synced ${new Date(syncedAt).toLocaleString()}` : "Not synced yet on this device."}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => void runSync()} disabled={syncing}>
+                  <RefreshCw size={13} className={cn(syncing && "animate-spin")} /> {syncing ? "Syncing…" : "Sync now"}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => void session.signOut()}>
+                  <LogOut size={13} /> Sign out
+                </Button>
+              </div>
+              {syncMessage ? <p className="mt-2 text-[11px] text-white/45">{syncMessage}</p> : null}
+            </>
+          ) : (
+            <>
+              <p className="text-[12px] leading-5 text-white/50">
+                {session.guest
+                  ? "You are tracking on this device only. Sign in to keep your history in the cloud and open it on another phone or browser."
+                  : "Cloud accounts are not configured in this build, so everything stays on this device."}
+              </p>
+              {session.cloudEnabled ? (
+                <Button size="sm" className="mt-2" onClick={session.openSignIn}>
+                  <Cloud size={13} /> Sign in or create an account
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </Card>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader title="Your data" description="Export a full JSON backup or a CSV of every activity. Imports are validated before anything is written." />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={() => void downloadBackup()}>
+            <FileJson size={14} /> Export backup
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => void downloadCsv()}>
+            <FileSpreadsheet size={14} /> Export CSV
+          </Button>
+        </div>
+        <p className="mt-2 text-[10.5px] text-white/25">
+          {lastBackup ? `Last backup exported ${formatShortDate(lastBackup.slice(0, 10))}` : "No backup exported yet."} · Updates never clear your data.
+        </p>
+
+        <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+          <p className="text-[12px] font-medium text-white/70">Restore from backup</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input ref={fileRef} type="file" accept="application/json,.json" aria-label="Backup file" className="max-w-full text-[11px] text-white/45 file:mr-2 file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-2.5 file:py-1.5 file:text-[11px] file:text-white/70" />
+            <Select aria-label="Import mode" className="w-[9.5rem] py-1.5 text-[12px]" value={importMode} onChange={(event) => setImportMode(event.target.value === "replace" ? "replace" : "merge")}>
+              <option value="merge">Merge</option>
+              <option value="replace">Replace all</option>
+            </Select>
+            <Button size="sm" variant="outline" onClick={() => void runImport()} disabled={importing}>
+              <Upload size={13} /> {importing ? "Importing…" : "Import"}
+            </Button>
+          </div>
+          {importMessage ? <p className={cn("mt-2 text-[11px]", importMessage.startsWith("Imported") ? "text-[#6df3d2]" : "text-[#ff9d82]")}>{importMessage}</p> : null}
+        </div>
+      </Card>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader
+          title="Updates"
+          description="Repeat checks a signed release manifest. Your database is never removed during an update."
+          action={<Pill>{platformLabel()}</Pill>}
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => void checkUpdates()} disabled={checking}>
+            <RefreshCw size={13} className={cn(checking && "animate-spin")} /> {checking ? "Checking…" : "Check for updates"}
+          </Button>
+          <span className="text-[11px] text-white/35">Installed version {version}</span>
+        </div>
+        {update ? (
+          <div className="mt-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3 text-[12px] leading-5">
+            {update.error ? (
+              <p className="text-[#ff9d82]">{update.error}</p>
+            ) : update.available ? (
+              <>
+                <p className="text-white/80">Version {update.latestVersion} is available.</p>
+                {update.notes.length ? (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-white/45">
+                    {update.notes.map((note) => <li key={note}>{note}</li>)}
+                  </ul>
+                ) : null}
+                {update.download ? (
+                  <Button size="sm" className="mt-2" onClick={() => void install()}>
+                    <Download size={13} /> Download & install
+                  </Button>
+                ) : (
+                  <p className="mt-1 text-[11px] text-white/35">Reloading the page applies browser updates.</p>
+                )}
+              </>
+            ) : (
+              <p className="text-[#6df3d2]">You are on the latest version.</p>
+            )}
+            {installMessage ? <p className="mt-2 text-[11px] text-white/50">{installMessage}</p> : null}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader title="About Repeat" description="Consistency beats intensity. Don't chase perfect days — build repeatable ones." />
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <Pill>v{version}</Pill>
+          <Pill>Offline-first</Pill>
+          <Pill>{session.email ? "Account sync" : "No account"}</Pill>
+          <Pill>IndexedDB</Pill>
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-white/30">
+          Repeat stores everything locally in your browser or app profile. Export a backup before switching devices or clearing site data.
+        </p>
+      </Card>
+    </div>
+  );
+}

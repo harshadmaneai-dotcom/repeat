@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import type { Activity, Discipline } from "./types";
+import {
+  groupByDate,
+  mealStats,
+  progressForDate,
+  readingStats,
+  streakFor,
+  targetForDate,
+  timerStats,
+  waterStats
+} from "./stats";
+
+function discipline(overrides: Partial<Discipline> = {}): Discipline {
+  return {
+    id: "water",
+    name: "Water",
+    description: "",
+    icon: "droplets",
+    color: "#2ee6b6",
+    tracking: "numeric",
+    kind: "builtin",
+    unit: "ml",
+    targetHistory: [{ effectiveFrom: "1970-01-01", amount: 2000, period: "daily", unit: "ml", daysPerWeek: null }],
+    enabled: true,
+    sortOrder: 10,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    archivedAt: null,
+    ...overrides
+  };
+}
+
+function activity(localDate: string, value: number, hour = 9, disciplineId = "water"): Activity {
+  const occurredAt = new Date(`${localDate}T${String(hour).padStart(2, "0")}:00:00`).toISOString();
+  return {
+    id: `${localDate}-${hour}-${value}`,
+    disciplineId,
+    tracking: "numeric",
+    occurredAt,
+    localDate,
+    endedAt: null,
+    durationSec: null,
+    value,
+    unit: "ml",
+    note: null,
+    mealType: null,
+    bookId: null,
+    chapterId: null,
+    pageStart: null,
+    pageEnd: null,
+    pagesRead: null,
+    presetLabel: null,
+    extra: null,
+    createdAt: occurredAt,
+    updatedAt: occurredAt,
+    source: "manual"
+  };
+}
+
+describe("target history", () => {
+  it("scores a past day against the revision active then", () => {
+    const item = discipline({
+      targetHistory: [
+        { effectiveFrom: "1970-01-01", amount: 2000, period: "daily", unit: "ml", daysPerWeek: null },
+        { effectiveFrom: "2026-02-01", amount: 3000, period: "daily", unit: "ml", daysPerWeek: null }
+      ]
+    });
+    expect(targetForDate(item, "2026-01-20").amount).toBe(2000);
+    expect(targetForDate(item, "2026-03-01").amount).toBe(3000);
+  });
+});
+
+describe("progress", () => {
+  it("sums a daily target and caps the percentage", () => {
+    const grouped = groupByDate([activity("2026-01-05", 1200), activity("2026-01-05", 1600, 14)]);
+    const progress = progressForDate(discipline(), grouped, "2026-01-05", 1);
+    expect(progress.current).toBe(2800);
+    expect(progress.pct).toBe(100);
+    expect(progress.met).toBe(true);
+  });
+
+  it("sums weekly targets across the week", () => {
+    const exercise = discipline({
+      id: "exercise",
+      tracking: "duration",
+      unit: "min",
+      targetHistory: [{ effectiveFrom: "1970-01-01", amount: 150, period: "weekly", unit: "min", daysPerWeek: 3 }]
+    });
+    const sessions = [activity("2026-01-05", 0, 9, "exercise"), activity("2026-01-07", 0, 9, "exercise")];
+    sessions[0]!.tracking = "duration";
+    sessions[1]!.tracking = "duration";
+    sessions[0]!.durationSec = 40 * 60;
+    sessions[1]!.durationSec = 30 * 60;
+    const grouped = groupByDate(sessions);
+    const progress = progressForDate(exercise, grouped, "2026-01-05", 1);
+    expect(progress.current).toBe(70);
+    expect(progress.period).toBe("weekly");
+  });
+});
+
+describe("streaks", () => {
+  it("counts consecutive days that met the target", () => {
+    const grouped = groupByDate([
+      activity("2026-01-03", 2500),
+      activity("2026-01-04", 2500),
+      activity("2026-01-05", 2500)
+    ]);
+    expect(streakFor(discipline(), grouped, "2026-01-05", 1)).toEqual({ count: 3, unit: "day" });
+  });
+
+  it("stops at a missed day", () => {
+    const grouped = groupByDate([activity("2026-01-03", 2500), activity("2026-01-05", 2500)]);
+    expect(streakFor(discipline(), grouped, "2026-01-05", 1).count).toBe(1);
+  });
+});
+
+describe("water, meals, reading and timers", () => {
+  it("averages water across the requested range, including empty days", () => {
+    const stats = waterStats([activity("2026-01-05", 1500), activity("2026-01-06", 2500)], 5);
+    expect(stats.totalMl).toBe(4000);
+    expect(stats.avgDailyMl).toBe(800);
+    expect(stats.bestDayMl).toBe(2500);
+  });
+
+  it("measures gaps between meals on the same day", () => {
+    const breakfast = { ...activity("2026-01-05", 1, 8), mealType: "breakfast" as const };
+    const lunch = { ...activity("2026-01-05", 1, 13), mealType: "lunch" as const };
+    const stats = mealStats([breakfast, lunch]);
+    expect(stats.total).toBe(2);
+    expect(stats.avgIntervalMinutes).toBe(300);
+    expect(stats.daysWithMeals).toBe(1);
+  });
+
+  it("counts reading pages and sessions", () => {
+    const session = { ...activity("2026-01-05", 30), bookId: "book-1", pagesRead: 30 };
+    const stats = readingStats([session]);
+    expect(stats.pages).toBe(30);
+    expect(stats.sessions).toBe(1);
+  });
+
+  it("totals timer minutes", () => {
+    const first = { ...activity("2026-01-05", 0), tracking: "timer" as const, durationSec: 600 };
+    const second = { ...activity("2026-01-06", 0), tracking: "timer" as const, durationSec: 1200 };
+    const stats = timerStats([first, second]);
+    expect(stats.totalMinutes).toBe(30);
+    expect(stats.avgMinutes).toBe(15);
+    expect(stats.sessions).toBe(2);
+  });
+});

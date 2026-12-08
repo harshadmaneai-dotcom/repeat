@@ -1,0 +1,164 @@
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useLiveQuery } from "dexie-react-hooks";
+import { BarChart3, CalendarDays, Layers, Settings, Sun } from "lucide-react";
+import { db } from "../../lib/db";
+import { cn } from "../../lib/utils";
+import { DisciplineIcon } from "../ui/discipline-icon";
+import { UpdateBanner } from "./UpdateBanner";
+
+const NAV = [
+  { to: "/", label: "Today", icon: Sun, end: true },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays, end: false },
+  { to: "/stats", label: "Stats", icon: BarChart3, end: false },
+  { to: "/disciplines", label: "Disciplines", icon: Layers, end: false }
+];
+
+function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="relative flex h-9 w-9 items-center justify-center rounded-[13px] bg-[#2ee6b6] text-[15px] font-bold text-[#06251e] shadow-[0_8px_26px_-12px_rgba(46,230,182,0.9)]">
+        R
+      </div>
+      {!compact ? (
+        <div className="leading-tight">
+          <p className="text-[16px] font-semibold tracking-[-0.01em] text-white">Repeat</p>
+          <p className="text-[10px] tracking-[0.02em] text-white/35">Consistency beats intensity.</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function AppShell() {
+  const location = useLocation();
+  const disciplines = useLiveQuery(
+    () => db.disciplines.orderBy("sortOrder").toArray(),
+    [],
+    []
+  );
+  const enabled = disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+
+  return (
+    <div className="min-h-dvh">
+      <div className="app-bg" aria-hidden="true" />
+
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.05] bg-[#151517]/85 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <Logo />
+        <NavLink
+          to="/settings"
+          aria-label="Settings"
+          className={cn(
+            "flex h-9 w-9 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white",
+            location.pathname === "/settings" && "bg-white/[0.07] text-white"
+          )}
+        >
+          <Settings size={17} />
+        </NavLink>
+      </header>
+
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-white/[0.06] bg-[#17171a]/80 px-4 py-6 backdrop-blur-xl lg:flex">
+        <div className="px-2">
+          <Logo />
+        </div>
+
+        <nav aria-label="Main" className="mt-8 space-y-1">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13.5px] font-medium transition-colors",
+                  isActive ? "bg-white/[0.07] text-white" : "text-white/45 hover:bg-white/[0.04] hover:text-white/80"
+                )
+              }
+            >
+              <item.icon size={17} strokeWidth={1.8} />
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-7 flex-1 overflow-y-auto">
+          <p className="px-3 text-[10px] font-medium uppercase tracking-[0.18em] text-white/25">Disciplines</p>
+          <div className="mt-2 space-y-0.5">
+            {enabled.map((discipline) => (
+              <NavLink
+                key={discipline.id}
+                to={
+                  discipline.id === "water"
+                    ? "/water"
+                    : discipline.id === "meals"
+                      ? "/meals"
+                      : discipline.id === "meditation"
+                        ? "/meditation"
+                        : discipline.id === "reading"
+                          ? "/reading"
+                          : `/discipline/${discipline.id}`
+                }
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] transition-colors",
+                    isActive ? "bg-white/[0.06] text-white" : "text-white/40 hover:bg-white/[0.04] hover:text-white/75"
+                  )
+                }
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/[0.05]">
+                  <DisciplineIcon name={discipline.icon} size={13} color={discipline.color} />
+                </span>
+                <span className="truncate">{discipline.name}</span>
+              </NavLink>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-white/[0.06] pt-3">
+          <NavLink
+            to="/settings"
+            className={({ isActive }) =>
+              cn(
+                "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-medium transition-colors",
+                isActive ? "bg-white/[0.07] text-white" : "text-white/40 hover:bg-white/[0.04] hover:text-white/80"
+              )
+            }
+          >
+            <Settings size={16} strokeWidth={1.8} />
+            Settings
+          </NavLink>
+          <p className="mt-3 px-3 text-[10px] text-white/20">Repeat v{__APP_VERSION__} · local-first</p>
+        </div>
+      </aside>
+
+      <main className="mx-auto w-full max-w-5xl px-4 pb-safe pt-5 sm:px-6 lg:max-w-6xl lg:pl-[280px] lg:pr-8 lg:pt-10">
+        <Outlet />
+      </main>
+
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-[#17171a]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-4">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  "flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors",
+                  isActive ? "text-[#5df0ca]" : "text-white/35 hover:text-white/60"
+                )
+              }
+            >
+              <item.icon size={20} strokeWidth={1.7} />
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+
+      <UpdateBanner />
+    </div>
+  );
+}
