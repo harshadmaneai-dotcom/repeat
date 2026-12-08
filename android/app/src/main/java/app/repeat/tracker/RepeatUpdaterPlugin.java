@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -61,6 +62,22 @@ public class RepeatUpdaterPlugin extends Plugin {
         }
     }
 
+    /** First signing certificate of a package, read straight from its PackageInfo. */
+    private static byte[] firstCertificate(PackageInfo info) {
+        if (info == null) return null;
+        Signature[] signatures;
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (info.signingInfo == null) return null;
+            signatures = info.signingInfo.hasMultipleSigners()
+                ? info.signingInfo.getApkContentsSigners()
+                : info.signingInfo.getSigningCertificateHistory();
+        } else {
+            signatures = info.signatures;
+        }
+        if (signatures == null || signatures.length == 0) return null;
+        return signatures[0].toByteArray();
+    }
+
     private boolean signaturesMatch(PackageManager manager, File apk) {
         try {
             int flags = Build.VERSION.SDK_INT >= 28
@@ -68,12 +85,11 @@ public class RepeatUpdaterPlugin extends Plugin {
                 : PackageManager.GET_SIGNATURES;
             PackageInfo archive = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
             PackageInfo installed = manager.getPackageInfo(getContext().getPackageName(), flags);
-            if (archive == null) return false;
-            String archiveHash = hex(MessageDigest.getInstance("SHA-256").digest(
-                PackageInfoCompat.getSignatures(manager, archive).get(0).toByteArray()));
-            String installedHash = hex(MessageDigest.getInstance("SHA-256").digest(
-                PackageInfoCompat.getSignatures(manager, installed).get(0).toByteArray()));
-            return archiveHash.equals(installedHash);
+            byte[] archiveCertificate = firstCertificate(archive);
+            byte[] installedCertificate = firstCertificate(installed);
+            if (archiveCertificate == null || installedCertificate == null) return false;
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return hex(digest.digest(archiveCertificate)).equals(hex(digest.digest(installedCertificate)));
         } catch (Exception error) {
             return false;
         }
@@ -163,7 +179,7 @@ public class RepeatUpdaterPlugin extends Plugin {
                 response.put("message", "Installed version " + installed.versionName + ". Repeat will restart with your data intact.");
             } else {
                 response.put("status", "failed");
-pplied.");
+                response.put("message", "The update was not applied. You are still on version " + installed.versionName + ".");
             }
         } catch (Exception error) {
             response.put("status", "failed");

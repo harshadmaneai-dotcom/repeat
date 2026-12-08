@@ -3,19 +3,32 @@
   "channel": "stable",
   "latest": {
     "version": "1.0.0",
-    "releasedAt": "2026-12-07",
+    "releasedAt": "2026-12-08",
     "minVersion": "1.0.0",
     "notes": [
-      "Initial local-first release: water, meals, meditation, reading, exercise and custom disciplines.",
+      "Accounts: sign in to keep your history in the cloud, or track offline without one.",
+      "Each account keeps its own local data on a shared device.",
+      "Water, meals, meditation, reading, exercise and custom disciplines.",
       "Unified calendar and timeline, per-discipline statistics and consistency heatmap.",
-      "JSON backup, CSV export and validated restore.",
-      "Target history keeps past days scored against the target that was active then."
+      "JSON backup, CSV export and validated restore."
     ]
   },
   "platforms": {
+    "android": {
+      "version": "1.0.0",
+      "releasedAt": "2026-12-08",
+      "versionCode": 1,
+      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.0.apk",
+      "sha256": "04f15890416f4edb6a28de9f2e28da2127b99bf24699bffb7bc5d9d93341f888",
+      "size": 3824382,
+      "notes": [
+        "First Android release. Install it once; every later update is offered inside the app.",
+        "Updates keep your existing data."
+      ]
+    },
     "web": {
       "version": "1.0.0",
-      "releasedAt": "2026-12-07",
+      "releasedAt": "2026-12-08",
       "notes": ["Installable PWA with offline support. New versions prompt before reloading."]
     }
   }

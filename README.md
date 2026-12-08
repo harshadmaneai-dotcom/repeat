@@ -1,8 +1,9 @@
 # Repeat
 
-**Consistency beats intensity.** A local-first personal consistency tracker for water, meals, meditation, reading, exercise and any custom discipline.
+**Consistency beats intensity.** A consistency tracker for water, meals, meditation, reading, exercise and any
+custom discipline — local-first, with optional accounts and cloud sync.
 
-Everything lives on your device in IndexedDB. No accounts, no backend, no analytics.
+Live: **https://repeat-alpha-five.vercel.app** (landing page) · **https://repeat-alpha-five.vercel.app/app/** (web app)
 
 ## Run it
 
@@ -16,13 +17,48 @@ bun run test         # Vitest: dates, target history, streaks, per-discipline ma
 
 `bun run icons` regenerates the PWA icons from `scripts/generate-icons.mjs` (no image dependencies).
 
+## Accounts and sync
+
+Repeat writes to the device first. Accounts add a second copy of the same data, per user.
+
+- **Local-first always.** Everything lands in IndexedDB before anything touches the network, so the app keeps
+  working with no connection, no account, or no backend.
+- **Per-account databases.** Each signed-in user gets their own local database (`repeat-db-<userId>`), and
+  guests get `repeat-db`. Two people can share one phone without ever seeing each other's history.
+- **Sync.** `src/lib/sync.ts` pulls the account's rows, merges the newer version of each row by `updatedAt`,
+  then uploads local rows changed since the last push. Deletions are recorded locally as tombstones and
+  replayed against the cloud, so a deleted entry does not come back on the next pull. It runs on sign-in,
+  when the app becomes visible, every 90 seconds, and from Settings → Account → Sync now.
+- **Offline guest mode.** "Continue without an account" keeps the original local-only experience.
+
+Configuration lives in `.env` (git-ignored) and is read from `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY`. Without both, the app builds as a local-only tracker and never shows the
+account screen. See `.env.example`.
+
+### Backend
+
+Supabase project `repeat` (`fehlzryyfnetvnniarjy`, `ap-south-1`):
+
+| Table | Rows |
+| --- | --- |
+| `profiles` | one row per account, created by an `auth.users` trigger |
+| `disciplines` | targets and `target_history` JSONB per user |
+| `activities` | the single activity log behind calendar, timeline and stats |
+| `water_presets`, `books`, `chapters`, `settings` | the rest of the local model |
+
+Every table is keyed by `(user_id, id)` and protected by row level security:
+`using (auth.uid() = user_id) with check (auth.uid() = user_id)`. The browser only ever holds the
+publishable key; the RLS policies — not client code — are what separate accounts.
+
+Email confirmation is enabled, so a new account must confirm its address before the first sign-in.
+
 ## What is inside
 
 - **Today** — streak header, a glow card per discipline, quick log and today's timeline.
 - **Disciplines** — five editable built-ins plus custom disciplines with five tracking modes (`numeric`, `event`, `duration`, `timer`, `custom`).
 - **Calendar** — day / week / month views with chronological timelines, gaps, and editable entries.
 - **Statistics** — consistency heatmap (adapted component in `src/components/ui/activity-heatmap.tsx`) and per-discipline stats.
-- **Settings** — target editing, week start, JSON backup, CSV export, validated restore, update checker.
+- **Settings** — account and sync, target editing, week start, JSON backup, CSV export, validated restore, update checker.
 
 ### Data rules
 
@@ -30,6 +66,27 @@ bun run test         # Vitest: dates, target history, streaks, per-discipline ma
 - Every activity stores a UTC timestamp plus a `localDate` computed in the device timezone at write time, so day bucketing never drifts.
 - Changing a target **appends** a revision to `discipline.targetHistory`. Past days are scored against the revision that was active then.
 - Timer elapsed time is derived from stored timestamps (`sessionStartedAt`, `runStartedAt`, `accumulatedMs`), so backgrounding, locking or reloading does not lose or inflate time.
+
+## Landing page and downloads
+
+`landing/` is a static site deployed to Vercel as project `repeat`:
+
+```
+landing/index.html          marketing page, features, FAQ, download section
+landing/downloads/          the published APK
+landing/app/                a built copy of the web app served at /app/
+```
+
+`landing/app` is a copy of `dist/`; refresh it after a build:
+
+```bash
+bun run build && rm -rf landing/app && cp -r dist landing/app
+cd landing && vercel deploy --prod --yes --project repeat
+```
+
+The Android download points at `downloads/repeat-1.0.0.apk`. When you ship a new build, replace that file,
+bump the version in `package.json`, `android/app/build.gradle` and `public/releases/manifest.json`, and copy
+the new APK into `landing/downloads/`.
 
 ## Updates
 
@@ -55,11 +112,15 @@ The Android project is checked in under `android/`. `RepeatUpdaterPlugin.java`:
 ```bash
 bun run build
 bun run android:sync    # copies dist/ into the Android project
-bun run android:open    # Android Studio
-bun run android:build   # assembleRelease (needs JDK + Android SDK)
+bun run android:build   # assembleRelease
 ```
 
-Add the signed APK URL, its SHA-256 and `versionCode` to `platforms.android` in the manifest when releasing. Data is never migrated by deleting the database.
+Release signing reads `keystore.properties` plus `.keystore/repeat-release.jks` (both git-ignored). Keep that
+keystore: Android only accepts updates signed with the same key. The APK lands in
+`android/app/build/outputs/apk/release/app-release.apk`.
+
+Add the hosted APK URL, its SHA-256 and `versionCode` to `platforms.android` in the manifest when releasing.
+Data is never migrated by deleting the database.
 
 ### Desktop (Electron)
 
@@ -75,5 +136,6 @@ Set `REPEAT_UPDATE_MANIFEST_URL` to the hosted manifest when packaging; without 
 ## Platform notes
 
 - The PWA installs from the browser menu and works offline after the first visit.
-- The Android project is scaffolded and the update plugin is implemented, but **no APK was compiled or installed in this environment** because the Android SDK/Gradle toolchain is absent here. Run `bun run android:build` on a machine with the SDK.
-- Electron packaging was not executed in this environment either; the build config is in `package.json`.
+- The Android release APK is built locally with the Android SDK in `.android-sdk/` (git-ignored) and a
+  project-local signing key. It is not distributed through a store.
+- Electron packaging needs a Windows desktop session; the build config is in `package.json`.

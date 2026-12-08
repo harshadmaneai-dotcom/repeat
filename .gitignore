@@ -4,6 +4,8 @@ dist
 .env.local
 .android-sdk
 .tools
+.keystore
+keystore.properties
 landing/dist
 release
 android/.gradle
