@@ -15,8 +15,9 @@
       content="Don't chase perfect days. Build repeatable ones. Water, meals, meditation, reading, exercise and custom disciplines in one quiet app."
     />
     <meta property="og:type" content="website" />
-    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -101,6 +102,11 @@
         place-items: center;
         font-size: 15px;
         box-shadow: 0 10px 28px -14px rgba(46, 230, 182, 0.9);
+        object-fit: cover;
+      }
+      img.mark {
+        background: none;
+        box-shadow: 0 10px 28px -14px rgba(126, 90, 255, 0.95);
       }
       .brand span {
         font-weight: 600;
@@ -523,7 +529,7 @@
     <header class="nav">
       <div class="wrap nav-inner">
         <a class="brand" href="#top">
-          <span class="mark">R</span>
+          <img class="mark" src="assets/app-icon.png" alt="" width="34" height="34" />
           <span>Repeat</span>
         </a>
         <nav class="links" aria-label="Sections">
@@ -546,10 +552,10 @@
               place. Log a day in seconds, then watch the history add up.
             </p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="downloads/repeat-1.0.0.apk" download>Download for Android</a>
+              <a class="btn btn-primary" href="downloads/repeat-1.0.1.apk" download>Download for Android</a>
               <a class="btn btn-ghost" href="#download">Other platforms</a>
             </div>
-            <p class="fineprint">Android 7.0 and newer · v1.0.0 · your history stays yours</p>
+            <p class="fineprint">Android 7.0 and newer · v1.0.1 · your history stays yours</p>
           </div>
 
           <div class="device" aria-hidden="true">
@@ -687,7 +693,7 @@
                 <h3>Get Repeat</h3>
                 <p>Install it on Android, or open it in the browser and add it to your home screen.</p>
                 <div class="cta-row">
-                  <a class="btn btn-primary" href="downloads/repeat-1.0.0.apk" download>Download APK · v1.0.0</a>
+                  <a class="btn btn-primary" href="downloads/repeat-1.0.1.apk" download>Download APK · v1.0.1</a>
                 </div>
                 <div class="dl-meta">
                   <span class="chip">Android 7+</span>
@@ -767,8 +773,8 @@
     <footer>
       <div class="wrap foot">
         <div class="brand">
-          <span class="mark" style="width: 26px; height: 26px; border-radius: 9px; font-size: 12px">R</span>
-          <span style="font-size: 13px; color: rgba(244, 244, 245, 0.55)">Repeat · v1.0.0</span>
+          <img class="mark" src="assets/app-icon.png" alt="" width="26" height="26" style="width: 26px; height: 26px; border-radius: 9px" />
+          <span style="font-size: 13px; color: rgba(244, 244, 245, 0.55)">Repeat · v1.0.1</span>
         </div>
         <div style="display: flex; gap: 18px">
           <a href="#features">Features</a>

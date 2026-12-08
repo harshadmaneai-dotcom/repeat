@@ -1,120 +1,153 @@
-import { deflateSync } from "node:zlib";
-import { writeFileSync, mkdirSync } from "node:fs";
+import sharp from "sharp";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/**
+ * Generates every Repeat icon from the single source artwork in assets/logo.webp:
+ * PWA icons, favicons, the landing page assets, the Android launcher icons and the
+ * Electron installer icon. Run with `bun run icons`.
+ */
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = resolve(root, "public/icons");
-mkdirSync(outDir, { recursive: true });
+const source = resolve(root, "assets/logo.webp");
+const pwaDir = resolve(root, "public/icons");
+const landingDir = resolve(root, "landing/assets");
+const androidRes = resolve(root, "android/app/src/main/res");
+const electronDir = resolve(root, "build");
 
-const crcTable = new Uint32Array(256).map((_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
+for (const dir of [pwaDir, landingDir, androidRes, electronDir]) mkdirSync(dir, { recursive: true });
 
-function crc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+/** Trim the transparent margin around the artwork, then normalise it to one square master. */
+const trimmed = await sharp(source).trim({ threshold: 10 }).toBuffer({ resolveWithObject: true });
+const art = await sharp(trimmed.data)
+  .resize(1024, 1024, { fit: "cover" })
+  .removeAlpha()
+  .png()
+  .toBuffer();
+
+/** Background colour read from just inside the artwork's edge, so corners match seamlessly. */
+const { data: edge } = await sharp(art)
+  .extract({ left: 512, top: Math.round(1024 * 0.06), width: 1, height: 1 })
+  .raw()
+  .toBuffer({ resolveWithObject: true });
+const bg = `#${[edge[0], edge[1], edge[2]].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+console.log(`artwork ${trimmed.info.width}x${trimmed.info.height} → background ${bg}`);
+
+const roundedMask = (size, radiusRatio) =>
+  Buffer.from(
+    `<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">` +
+      `<rect width="${size}" height="${size}" rx="${size * radiusRatio}" ry="${size * radiusRatio}" fill="#fff"/></svg>`
+  );
+
+const circleMask = (size) =>
+  Buffer.from(
+    `<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">` +
+      `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`
+  );
+
+/** Rounded corners with transparency, for use on light surfaces. */
+async function transparentIcon(size) {
+  return sharp(art)
+    .resize(size, size)
+    .composite([{ input: roundedMask(size, 0.225), blend: "dest-in" }])
+    .png()
+    .toBuffer();
 }
 
-function chunk(type, data) {
-  const typeBuffer = Buffer.from(type, "ascii");
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])));
-  return Buffer.concat([length, typeBuffer, data, crc]);
+/** Square tile whose corners are filled with the artwork's own colour (adapts to any mask). */
+async function tile(size) {
+  const rounded = await transparentIcon(size);
+  return sharp({ create: { width: size, height: size, channels: 4, background: bg } })
+    .composite([{ input: rounded }])
+    .png()
+    .toBuffer();
 }
 
-function encodePng(width, height, rgba) {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-  const stride = width * 4;
-  const raw = Buffer.alloc((stride + 1) * height);
-  for (let y = 0; y < height; y += 1) {
-    raw[y * (stride + 1)] = 0;
-    rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+/** Artwork inset on a matching background, so launcher masks never clip the arrows. */
+async function padded(size, ratio = 0.84) {
+  const inner = Math.round(size * ratio);
+  const scaled = await tile(inner);
+  return sharp({ create: { width: size, height: size, channels: 4, background: bg } })
+    .composite([{ input: scaled, top: Math.round((size - inner) / 2), left: Math.round((size - inner) / 2) }])
+    .png()
+    .toBuffer();
+}
+
+async function circular(size) {
+  const rounded = await transparentIcon(size);
+  return sharp({ create: { width: size, height: size, channels: 4, background: bg } })
+    .composite([{ input: rounded, blend: "over" }, { input: circleMask(size), blend: "dest-in" }])
+    .png()
+    .toBuffer();
+}
+
+/** ICO container holding PNG frames; browsers and Windows both read this. */
+function ico(frames) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(frames.length, 4);
+  const entries = [];
+  let offset = 6 + frames.length * 16;
+  for (const frame of frames) {
+    const entry = Buffer.alloc(16);
+    entry[0] = frame.size >= 256 ? 0 : frame.size;
+    entry[1] = frame.size >= 256 ? 0 : frame.size;
+    entry[2] = 0;
+    entry[3] = 0;
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt16LE(32, 6);
+    entry.writeUInt32LE(frame.data.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    entries.push(entry);
+    offset += frame.data.length;
   }
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw, { level: 9 })),
-    chunk("IEND", Buffer.alloc(0))
-  ]);
+  return Buffer.concat([header, ...entries, ...frames.map((frame) => frame.data)]);
 }
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (edge0, edge1, x) => {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
-  return t * t * (3 - 2 * t);
+const write = async (path, buffer) => {
+  writeFileSync(path, buffer);
+  console.log(`wrote ${path.slice(root.length + 1)}`);
 };
 
-function drawIcon(size, { maskable = false } = {}) {
-  const buffer = Buffer.alloc(size * size * 4);
-  const radius = maskable ? 0 : size * 0.23;
-  const scale = maskable ? 0.86 : 1;
-  const ringRadius = size * 0.3 * scale;
-  const thickness = Math.max(2, size * 0.062 * scale);
-  const dotRadius = size * 0.095 * scale;
-  const cx = size / 2;
-  const cy = size / 2;
-  const startAngle = -Math.PI / 2;
-  const sweep = Math.PI * 1.62;
+/* ---------- PWA + browser ---------- */
+await write(resolve(pwaDir, "icon-512.png"), await tile(512));
+await write(resolve(pwaDir, "icon-192.png"), await tile(192));
+await write(resolve(pwaDir, "apple-touch-icon.png"), await tile(180));
+await write(resolve(pwaDir, "icon-maskable-512.png"), await padded(512));
 
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      let alpha = 255;
-      if (radius > 0) {
-        const dx = Math.max(Math.abs(px - cx) - (size / 2 - radius), 0);
-        const dy = Math.max(Math.abs(py - cy) - (size / 2 - radius), 0);
-        alpha = Math.round(255 * (1 - smooth(radius - 1, radius + 1, Math.hypot(dx, dy))));
-      }
-      const glow = Math.max(0, 1 - Math.hypot(px - size * 0.8, py - size * 0.16) / (size * 0.85));
-      let r = mix(21, 9, glow);
-      let g = mix(21, 64, glow);
-      let b = mix(24, 52, glow);
-      const dist = Math.hypot(px - cx, py - cy);
-      const angle = Math.atan2(py - cy, px - cx);
-      let delta = angle - startAngle;
-      while (delta < 0) delta += Math.PI * 2;
-      const onArc = delta <= sweep ? 1 : 0;
-      const ring = onArc * (1 - smooth(thickness / 2 - 1.2, thickness / 2 + 1.2, Math.abs(dist - ringRadius)));
-      const dot = 1 - smooth(dotRadius - 1.2, dotRadius + 1.2, dist);
-      const teal = Math.max(ring, dot);
-      if (teal > 0) {
-        r = mix(r, 46, teal);
-        g = mix(g, 230, teal);
-        b = mix(b, 182, teal);
-      }
-      const index = (y * size + x) * 4;
-      buffer[index] = Math.round(r);
-      buffer[index + 1] = Math.round(g);
-      buffer[index + 2] = Math.round(b);
-      buffer[index + 3] = alpha;
-    }
-  }
-  return encodePng(size, size, buffer);
+const faviconFrames = [];
+for (const size of [16, 32, 48, 64]) {
+  const data = await tile(size);
+  faviconFrames.push({ size, data });
+  if (size === 16 || size === 32) await write(resolve(pwaDir, `favicon-${size}.png`), data);
 }
+await write(resolve(pwaDir, "favicon.ico"), ico(faviconFrames));
 
-const targets = [
-  ["icon-512.png", 512, {}],
-  ["icon-192.png", 192, {}],
-  ["apple-touch-icon.png", 180, {}],
-  ["icon-maskable-512.png", 512, { maskable: true }]
+/* ---------- landing page ---------- */
+await write(resolve(landingDir, "app-icon.png"), await tile(512));
+await write(resolve(landingDir, "apple-touch-icon.png"), await tile(180));
+await write(resolve(landingDir, "favicon.ico"), ico(faviconFrames));
+await write(resolve(landingDir, "favicon-32.png"), await tile(32));
+
+/* ---------- Android launcher ---------- */
+const densities = [
+  ["mdpi", 48, 108],
+  ["hdpi", 72, 162],
+  ["xhdpi", 96, 216],
+  ["xxhdpi", 144, 324],
+  ["xxxhdpi", 192, 432]
 ];
-
-for (const [name, size, options] of targets) {
-  writeFileSync(resolve(outDir, name), drawIcon(size, options));
-  console.log(`wrote public/icons/${name}`);
+for (const [density, legacy, adaptive] of densities) {
+  const dir = resolve(androidRes, `mipmap-${density}`);
+  await write(resolve(dir, "ic_launcher.png"), await tile(legacy));
+  await write(resolve(dir, "ic_launcher_round.png"), await circular(legacy));
+  await write(resolve(dir, "ic_launcher_foreground.png"), await padded(adaptive));
 }
+
+/* ---------- Electron / Windows installer ---------- */
+await write(resolve(electronDir, "icon.png"), await tile(512));
+const installerFrames = [];
+for (const size of [16, 32, 48, 64, 128, 256]) installerFrames.push({ size, data: await tile(size) });
+await write(resolve(electronDir, "icon.ico"), ico(installerFrames));

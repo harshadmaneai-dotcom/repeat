@@ -15,7 +15,8 @@ bun run preview      # serve the built app
 bun run test         # Vitest: dates, target history, streaks, per-discipline math, timers
 ```
 
-`bun run icons` regenerates the PWA icons from `scripts/generate-icons.mjs` (no image dependencies).
+`bun run icons` regenerates every icon — PWA, favicons, landing assets, Android launcher icons and the Windows
+installer icon — from `assets/logo.webp` through `scripts/generate-icons.mjs`.
 
 ## Accounts and sync
 
@@ -84,9 +85,9 @@ bun run build && rm -rf landing/app && cp -r dist landing/app
 cd landing && vercel deploy --prod --yes --project repeat
 ```
 
-The Android download points at `downloads/repeat-1.0.0.apk`. When you ship a new build, replace that file,
-bump the version in `package.json`, `android/app/build.gradle` and `public/releases/manifest.json`, and copy
-the new APK into `landing/downloads/`.
+The Android download points at `downloads/repeat-1.0.1.apk`. When you ship a new build, add the new file rather
+than overwriting the old one, and bump the version in `package.json`, `android/app/build.gradle`,
+`public/releases/manifest.json` and the links in `landing/index.html`.
 
 ## Updates
 

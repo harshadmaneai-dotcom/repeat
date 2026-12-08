@@ -16,9 +16,13 @@ const NAV = [
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="relative flex h-9 w-9 items-center justify-center rounded-[13px] bg-[#2ee6b6] text-[15px] font-bold text-[#06251e] shadow-[0_8px_26px_-12px_rgba(46,230,182,0.9)]">
-        R
-      </div>
+      <img
+        src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
+        alt="Repeat"
+        width={36}
+        height={36}
+        className="h-9 w-9 rounded-[13px] shadow-[0_10px_28px_-14px_rgba(126,90,255,0.95)]"
+      />
       {!compact ? (
         <div className="leading-tight">
           <p className="text-[16px] font-semibold tracking-[-0.01em] text-white">Repeat</p>

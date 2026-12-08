@@ -2,34 +2,36 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.0",
+    "version": "1.0.1",
     "releasedAt": "2026-12-08",
     "minVersion": "1.0.0",
     "notes": [
+      "New Repeat mark across the app, the browser tab, the Android launcher and the installers.",
       "Accounts: sign in to keep your history in the cloud, or track offline without one.",
       "Each account keeps its own local data on a shared device.",
       "Water, meals, meditation, reading, exercise and custom disciplines.",
-      "Unified calendar and timeline, per-discipline statistics and consistency heatmap.",
-      "JSON backup, CSV export and validated restore."
+      "Unified calendar and timeline, per-discipline statistics and consistency heatmap."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "releasedAt": "2026-12-08",
-      "versionCode": 1,
-      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.0.apk",
-      "sha256": "04f15890416f4edb6a28de9f2e28da2127b99bf24699bffb7bc5d9d93341f888",
-      "size": 3824382,
+      "versionCode": 2,
+      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.1.apk",
+      "sha256": "1a4209b1932996d299c400865cd0e071a85d7a7265179f394259f039d6ba2a8f",
+      "size": 4328502,
       "notes": [
-        "First Android release. Install it once; every later update is offered inside the app.",
+        "New launcher icon and adaptive icon.",
         "Updates keep your existing data."
       ]
     },
     "web": {
-      "version": "1.0.0",
+      "version": "1.0.1",
       "releasedAt": "2026-12-08",
-      "notes": ["Installable PWA with offline support. New versions prompt before reloading."]
+      "notes": [
+        "New app icon and favicons. Installable PWA with offline support."
+      ]
     }
   }
 }
