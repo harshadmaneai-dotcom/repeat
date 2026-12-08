@@ -10,6 +10,7 @@ import { WaterPage } from "./pages/trackers/Water";
 import { MealsPage } from "./pages/trackers/Meals";
 import { MeditationPage } from "./pages/trackers/Meditation";
 import { ReadingPage } from "./pages/trackers/Reading";
+import { SleepPage } from "./pages/Sleep";
 import { DisciplineTrackerPage } from "./pages/trackers/Generic";
 import { useSession } from "./lib/auth";
 
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="meals" element={<MealsPage />} />
         <Route path="meditation" element={<MeditationPage />} />
         <Route path="reading" element={<ReadingPage />} />
+        <Route path="sleep" element={<SleepPage />} />
         <Route path="discipline/:id" element={<DisciplineTrackerPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

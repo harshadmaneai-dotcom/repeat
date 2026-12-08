@@ -3,12 +3,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { addDays } from "date-fns";
 import { Check, ChevronLeft, ChevronRight, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatDayHeading, fromDateKey, lastNDays, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
+import { formatDayHeading, fromDateKey, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
 import { addWater, deleteWaterPreset, saveWaterPreset } from "../../lib/repo";
 import { formatAmount, groupByDate, progressForDate, waterStats } from "../../lib/stats";
+import { formatTime } from "../../lib/date";
 import type { Activity, WaterPreset } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
+import { WhenField } from "../../components/tracker/WhenField";
 import { PageHeader, Pill, StatTile } from "../../components/ui/misc";
 import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button, IconButton } from "../../components/ui/button";
@@ -25,6 +27,7 @@ export function WaterPage() {
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
   const [selected, setSelected] = useState(todayKey());
   const [custom, setCustom] = useState("");
+  const [when, setWhen] = useState(nowDateTimeValue());
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Activity | null>(null);
@@ -49,8 +52,9 @@ export function WaterPage() {
   const quickAdd = async (amount: number, label: string) => {
     if (!water) return;
     try {
-      await addWater(water.id, amount, label);
-      announce(`${amount} ml added`);
+      const activity = await addWater(water.id, amount, label, parseDateTimeInput(when));
+      announce(`${amount} ml added · ${formatTime(activity.occurredAt)}`);
+      setWhen(nowDateTimeValue());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add water.");
     }
@@ -159,9 +163,12 @@ export function WaterPage() {
         <Card className="p-4 sm:p-5">
           <SectionHeader
             title="Add water"
-            description="Tap a cup to log it with the current time."
+            description="Tap a cup to log it — or set the time you actually drank it."
             action={<Pill>{presets.length} cups</Pill>}
           />
+          <div className="mt-3">
+            <WhenField value={when} onChange={setWhen} label="Drank at" />
+          </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {presets.map((preset) => (
               <button

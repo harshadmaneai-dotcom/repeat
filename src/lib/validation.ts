@@ -1,6 +1,6 @@
 import type { BookStatus, Discipline, NewActivity, TargetPeriod, TrackingType } from "./types";
 
-const TRACKING_TYPES: TrackingType[] = ["numeric", "event", "duration", "timer", "custom"];
+const TRACKING_TYPES: TrackingType[] = ["numeric", "event", "duration", "timer", "custom", "moment"];
 const BOOK_STATUSES: BookStatus[] = ["want", "reading", "completed", "paused"];
 
 export class ValidationError extends Error {

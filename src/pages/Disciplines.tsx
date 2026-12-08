@@ -18,7 +18,8 @@ const TRACKING_LABELS: Record<TrackingType, string> = {
   event: "Event",
   duration: "Duration",
   timer: "Timer",
-  custom: "Custom"
+  custom: "Custom",
+  moment: "Moment of the day"
 };
 
 const TRACKING_HINTS: Record<TrackingType, string> = {
@@ -26,7 +27,8 @@ const TRACKING_HINTS: Record<TrackingType, string> = {
   event: "Track something that happened, like a meal or a task.",
   duration: "Record how long something took, in minutes.",
   timer: "Start and stop a live session.",
-  custom: "A flexible amount plus an optional note."
+  custom: "A flexible amount plus an optional note.",
+  moment: "Record a time of day, like waking up or going to bed."
 };
 
 const COLORS = ["#2ee6b6", "#f2b544", "#f26f4a", "#4d8df7", "#a78bfa", "#f472b6", "#34d399", "#fb923c"];
@@ -146,7 +148,7 @@ export function DisciplinesPage() {
       <Card className="border-white/[0.06] bg-white/[0.02] p-4">
         <SectionHeader
           title="Built to grow"
-          description="Water, meals, meditation, reading and exercise are editable defaults — not hardcoded rules. Create sleep, journaling, learning or anything else with the same record model."
+          description="Water, meals, meditation, reading, exercise, waking up and sleep are editable defaults — not hardcoded rules. Create journaling, learning or anything else with the same record model."
         />
         <div className="mt-3 flex flex-wrap gap-1.5">
           {Object.entries(TRACKING_LABELS).map(([value, label]) => (

@@ -63,7 +63,12 @@ export function DisciplineTrackerPage() {
     setBusy(true);
     setError(null);
     try {
-      const value = discipline.tracking === "numeric" || discipline.tracking === "custom" ? Number(amount) : discipline.tracking === "event" ? 1 : null;
+      const value =
+        discipline.tracking === "numeric" || discipline.tracking === "custom"
+          ? Number(amount)
+          : discipline.tracking === "event" || discipline.tracking === "moment"
+            ? 1
+            : null;
       if (value != null && (!Number.isFinite(value) || value <= 0)) throw new Error("Enter an amount greater than zero.");
       const durationSec = discipline.tracking === "duration" && minutes ? Math.round(Number(minutes) * 60) : null;
       if (discipline.tracking === "duration" && !durationSec) throw new Error("Enter how many minutes this took.");
@@ -129,6 +134,7 @@ export function DisciplineTrackerPage() {
   const isNumeric = discipline.tracking === "numeric" || discipline.tracking === "custom";
   const isEvent = discipline.tracking === "event";
   const isDuration = discipline.tracking === "duration";
+  const isMoment = discipline.tracking === "moment";
 
   return (
     <div className="space-y-5">
@@ -190,7 +196,16 @@ export function DisciplineTrackerPage() {
         </Card>
       ) : (
         <Card className="p-4 sm:p-5">
-          <SectionHeader title="Log an activity" description={isEvent ? "One tap is enough. Adjust the time or add a note if you like." : "New records are saved with the timestamp you choose."} />
+          <SectionHeader
+            title={isMoment ? "Log a moment" : "Log an activity"}
+            description={
+              isMoment
+                ? "Record when it happened — including earlier today or on a past day."
+                : isEvent
+                  ? "One tap is enough. Adjust the time or add a note if you like."
+                  : "New records are saved with the timestamp you choose."
+            }
+          />
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {isNumeric ? (
               <Field label={`Amount (${discipline.unit})`}>
@@ -211,7 +226,7 @@ export function DisciplineTrackerPage() {
           </div>
           <div className="mt-3 flex justify-end">
             <Button onClick={() => void log()} disabled={busy}>
-              <Plus size={14} /> {busy ? "Saving…" : "Log now"}
+              <Plus size={14} /> {busy ? "Saving…" : isMoment ? "Log at this time" : "Log"}
             </Button>
           </div>
           <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#6df3d2]" : "text-transparent")}>{flash ?? "."}</div>

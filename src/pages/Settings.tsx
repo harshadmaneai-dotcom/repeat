@@ -10,6 +10,7 @@ import { targetForDate } from "../lib/stats";
 import { checkForUpdates, getCurrentVersion, runUpdate } from "../lib/updates";
 import { useSession } from "../lib/auth";
 import { lastSyncedAt, syncNow } from "../lib/sync";
+import { lastHeartbeatAt } from "../lib/heartbeat";
 import type { Discipline, TargetPeriod } from "../lib/types";
 import type { UpdateCheck } from "../lib/updates";
 import { PageHeader, Pill } from "../components/ui/misc";
@@ -38,6 +39,7 @@ export function SettingsPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncedAt, setSyncedAt] = useState<string | null>(null);
+  const [heartbeatAt, setHeartbeatAt] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const session = useSession();
 
@@ -51,6 +53,11 @@ export function SettingsPage() {
 
   useEffect(() => {
     void lastSyncedAt().then(setSyncedAt);
+    void lastHeartbeatAt().then(setHeartbeatAt);
+    const timer = window.setInterval(() => {
+      void lastHeartbeatAt().then(setHeartbeatAt);
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const runSync = async () => {
@@ -239,6 +246,11 @@ export function SettingsPage() {
               </div>
               <p className="mt-1 text-[10.5px] text-white/30">
                 {syncedAt ? `Last synced ${new Date(syncedAt).toLocaleString()}` : "Not synced yet on this device."}
+              </p>
+              <p className="mt-0.5 text-[10px] text-white/25">
+                {heartbeatAt
+                  ? `Backend kept awake · last ping ${new Date(heartbeatAt).toLocaleTimeString()}`
+                  : "Backend heartbeat every 4 minutes while Repeat is open."}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={() => void runSync()} disabled={syncing}>

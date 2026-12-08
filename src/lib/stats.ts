@@ -54,6 +54,7 @@ export function targetForDate(discipline: Discipline, dateKey: string): TargetRe
 
 export function measureOf(activity: Activity): number {
   if (activity.tracking === "event") return activity.value ?? 1;
+  if (activity.tracking === "moment") return 1;
   if (activity.tracking === "timer" || activity.tracking === "duration") {
     if (activity.durationSec != null) return activity.durationSec / 60;
     return activity.value ?? 0;
@@ -344,6 +345,93 @@ export function timerStats(activities: Activity[]): TimerStats {
     days: new Set(sessions.map((activity) => activity.localDate)).size,
     avgMinutes: minutes.length ? minutes.reduce((sum, value) => sum + value, 0) / minutes.length : 0,
     longestMinutes: minutes.length ? Math.max(...minutes) : 0
+  };
+}
+
+export interface SleepNight {
+  date: string;
+  bed: string;
+  wake: string;
+  minutes: number;
+}
+
+export interface SleepStats {
+  nights: number;
+  avgMinutes: number | null;
+  shortestMinutes: number | null;
+  longestMinutes: number | null;
+  avgBedtime: string;
+  avgWake: string;
+  lastNight: SleepNight | null;
+  recent: SleepNight[];
+}
+
+/**
+ * Pairs each wake-up with the sleep that came before it. A bedtime after midnight
+ * belongs to the night that ends the next morning, so pairing follows real order
+ * rather than calendar days.
+ */
+export function buildSleepNights(sleepEvents: Activity[], wakeEvents: Activity[]): SleepNight[] {
+  const events = [
+    ...sleepEvents.map((activity) => ({ at: activity.occurredAt, date: activity.localDate, kind: "sleep" as const })),
+    ...wakeEvents.map((activity) => ({ at: activity.occurredAt, date: activity.localDate, kind: "wake" as const }))
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
+  const nights: SleepNight[] = [];
+  let bedtime: string | null = null;
+  for (const event of events) {
+    if (event.kind === "sleep") {
+      bedtime = event.at;
+      continue;
+    }
+    if (!bedtime) continue;
+    const minutes = (new Date(event.at).getTime() - new Date(bedtime).getTime()) / 60000;
+    if (minutes >= 30 && minutes <= 20 * 60) {
+      nights.push({ date: event.date, bed: bedtime, wake: event.at, minutes });
+    }
+    bedtime = null;
+  }
+  return nights;
+}
+
+function clockLabel(minutes: number): string {
+  const wrapped = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  const date = new Date(2000, 0, 1, Math.floor(wrapped / 60), wrapped % 60);
+  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** Bedtimes are shifted so an after-midnight bedtime averages with an evening one. */
+function averageBedtimeMinutes(values: number[]): number | null {
+  if (!values.length) return null;
+  const shifted = values.map((value) => (value < 12 * 60 ? value + 1440 : value));
+  return shifted.reduce((sum, value) => sum + value, 0) / shifted.length;
+}
+
+export function sleepStats(sleepEvents: Activity[], wakeEvents: Activity[], limit = 21): SleepStats {
+  const all = buildSleepNights(sleepEvents, wakeEvents);
+  const recent = all.slice(-limit).reverse();
+  const durations = all.map((night) => night.minutes);
+  const average = averageBedtimeMinutes(
+    all.map((night) => {
+      const date = new Date(night.bed);
+      return date.getHours() * 60 + date.getMinutes();
+    })
+  );
+  const wakeAverage = all.length
+    ? all.reduce((sum, night) => {
+        const date = new Date(night.wake);
+        return sum + date.getHours() * 60 + date.getMinutes();
+      }, 0) / all.length
+    : null;
+  return {
+    nights: all.length,
+    avgMinutes: durations.length ? durations.reduce((sum, value) => sum + value, 0) / durations.length : null,
+    shortestMinutes: durations.length ? Math.min(...durations) : null,
+    longestMinutes: durations.length ? Math.max(...durations) : null,
+    avgBedtime: average == null ? "—" : clockLabel(average),
+    avgWake: wakeAverage == null ? "—" : clockLabel(wakeAverage),
+    lastNight: all.length ? all[all.length - 1]! : null,
+    recent
   };
 }
 

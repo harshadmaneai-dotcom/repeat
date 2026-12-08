@@ -53,10 +53,20 @@ publishable key; the RLS policies — not client code — are what separate acco
 
 Email confirmation is enabled, so a new account must confirm its address before the first sign-in.
 
+### Keeping the project awake
+
+Free Supabase projects pause after a week without requests. `src/lib/heartbeat.ts` sends a small
+`GET /auth/v1/health` request (the publishable key as `apikey`) every four minutes while the app is open
+and visible, and again on `visibilitychange`. It touches no user rows. `SessionProvider` starts it on mount
+when cloud credentials exist; Settings → Account shows the last ping. A local-first app cannot keep the
+project alive while it is closed — for that, use a scheduled request from a machine that is always on.
+
 ## What is inside
 
 - **Today** — streak header, a glow card per discipline, quick log and today's timeline.
-- **Disciplines** — five editable built-ins plus custom disciplines with five tracking modes (`numeric`, `event`, `duration`, `timer`, `custom`).
+- **Disciplines** — seven editable built-ins plus custom disciplines with six tracking modes (`numeric`, `event`, `duration`, `timer`, `custom`, `moment`).
+- **Sleep** — `wake` and `sleep` are `moment` disciplines: each log is a timestamp, and the Sleep page pairs each wake-up with the bedtime before it (a bedtime after midnight belongs to the night that follows) to compute duration, averages and a 14-night chart.
+- **Backdating** — every log control carries its own `datetime-local`. Quick log, meals, water, meditation, reading and generic disciplines all accept a past time, so a breakfast at 9:00 and a lunch at 12:00 can be entered at 14:00. The chosen time is what the activity stores, so calendar, timeline and stats agree.
 - **Calendar** — day / week / month views with chronological timelines, gaps, and editable entries.
 - **Statistics** — consistency heatmap (adapted component in `src/components/ui/activity-heatmap.tsx`) and per-discipline stats.
 - **Settings** — account and sync, target editing, week start, JSON backup, CSV export, validated restore, update checker.
@@ -74,7 +84,7 @@ Email confirmation is enabled, so a new account must confirm its address before 
 
 ```
 landing/index.html          marketing page, features, FAQ, download section
-landing/downloads/          the published APK
+landing/downloads/          the published APK and Windows installer
 landing/app/                a built copy of the web app served at /app/
 ```
 
@@ -85,7 +95,8 @@ bun run build && rm -rf landing/app && cp -r dist landing/app
 cd landing && vercel deploy --prod --yes --project repeat
 ```
 
-The Android download points at `downloads/repeat-1.0.1.apk`. When you ship a new build, add the new file rather
+The Android download points at `downloads/repeat-1.0.1.apk`, the desktop download at
+`downloads/Repeat-Setup-1.0.1.exe`. When you ship a new build, add the new file rather
 than overwriting the old one, and bump the version in `package.json`, `android/app/build.gradle`,
 `public/releases/manifest.json` and the links in `landing/index.html`.
 
@@ -132,7 +143,15 @@ bun run electron:dev
 bun run electron:build   # NSIS installer in release/
 ```
 
-Set `REPEAT_UPDATE_MANIFEST_URL` to the hosted manifest when packaging; without it the app reads the bundled `dist/releases/manifest.json`. Add `platforms.desktop` with `url` + `sha256` for desktop updates.
+Set `REPEAT_UPDATE_MANIFEST_URL` to the hosted manifest when packaging; without it the app reads the bundled `dist/releases/manifest.json`. `platforms.desktop` carries the installer `url`, `sha256` and `size` for desktop updates.
+
+```bash
+./node_modules/.bin/electron-builder --win   # release/Repeat-Setup-1.0.1.exe
+cp release/Repeat-Setup-1.0.1.exe landing/downloads/
+shasum -a 256 landing/downloads/Repeat-Setup-1.0.1.exe
+```
+
+Then add the hash to `public/releases/manifest.json` → `platforms.desktop` and rebuild so `landing/app` carries it.
 
 ## Platform notes
 

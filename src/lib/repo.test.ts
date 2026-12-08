@@ -31,7 +31,7 @@ describe("database seed", () => {
     const disciplines = await fresh.disciplines.toArray();
     const presets = await fresh.waterPresets.toArray();
     expect(disciplines.map((discipline) => discipline.id).sort()).toEqual(
-      ["exercise", "meals", "meditation", "reading", "water"]
+      ["exercise", "meals", "meditation", "reading", "sleep", "wake", "water"]
     );
     expect(presets.map((preset) => preset.amountMl).sort((a, b) => a - b)).toEqual([150, 250, 500]);
     expect(presets.length).toBe(SEED_PRESETS.length);

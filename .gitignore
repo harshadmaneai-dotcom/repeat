@@ -16,3 +16,6 @@ android/local.properties
 .cloud-attachments
 android/build
 android/capacitor-cordova-android-plugins/build
+
+# Windows installer is hosted on Vercel; GitHub rejects files over 100 MB
+landing/downloads/*.exe

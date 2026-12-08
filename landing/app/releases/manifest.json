@@ -2,35 +2,46 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.1",
+    "version": "1.0.2",
     "releasedAt": "2026-12-08",
     "minVersion": "1.0.0",
     "notes": [
-      "New Repeat mark across the app, the browser tab, the Android launcher and the installers.",
-      "Accounts: sign in to keep your history in the cloud, or track offline without one.",
-      "Each account keeps its own local data on a shared device.",
-      "Water, meals, meditation, reading, exercise and custom disciplines.",
-      "Unified calendar and timeline, per-discipline statistics and consistency heatmap."
+      "Log something when you remember it: every logging control now takes the time it actually happened.",
+      "New Wake up and Sleep disciplines, plus a Sleep page that pairs bedtimes with wake-ups to show duration.",
+      "Windows desktop app: the installer runs Repeat in its own window with the same offline storage.",
+      "The backend now gets a light heartbeat every few minutes so a free Supabase project does not pause."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "releasedAt": "2026-12-08",
-      "versionCode": 2,
-      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.1.apk",
-      "sha256": "1a4209b1932996d299c400865cd0e071a85d7a7265179f394259f039d6ba2a8f",
-      "size": 4328502,
+      "versionCode": 3,
+      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.2.apk",
+      "sha256": "ebe2f607ed33a682972c8251b32929d662f448066931aab0629bf82e868e941a",
+      "size": 4332593,
       "notes": [
-        "New launcher icon and adaptive icon.",
+        "Backdated meal, water, meditation and reading logs.",
+        "Wake up / Sleep tracking with night durations.",
         "Updates keep your existing data."
       ]
     },
+    "desktop": {
+      "version": "1.0.2",
+      "releasedAt": "2026-12-08",
+      "url": "https://repeat-alpha-five.vercel.app/downloads/Repeat-Setup-1.0.2.exe",
+      "sha256": "7b52dad9759969c8b71eeb1394ad76db312dcdd1186ffbf4417c7343f114324e",
+      "size": 102098761,
+      "notes": [
+        "First Windows release (Windows 10 and 11, x64, per-user install).",
+        "Unsigned installer, so Windows SmartScreen asks for confirmation the first time."
+      ]
+    },
     "web": {
-      "version": "1.0.1",
+      "version": "1.0.2",
       "releasedAt": "2026-12-08",
       "notes": [
-        "New app icon and favicons. Installable PWA with offline support."
+        "Backdating everywhere, Wake up / Sleep disciplines, backend heartbeat. Installable PWA with offline support."
       ]
     }
   }

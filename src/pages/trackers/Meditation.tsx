@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Pause, Play, Square, Trash2 } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
-import { clearTimer, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
+import { formatSeconds, formatShortDate, formatTime, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, todayKey } from "../../lib/date";
+import { clearTimer, createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
 import { formatAmount, groupByDate, progressForDate, streakFor, timerStats } from "../../lib/stats";
 import type { Activity } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
@@ -11,7 +11,8 @@ import { DayTimeline } from "../../components/tracker/DayTimeline";
 import { PageHeader, Pill, StatTile } from "../../components/ui/misc";
 import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { ErrorText } from "../../components/ui/field";
+import { ErrorText, Field, Input } from "../../components/ui/field";
+import { WhenField } from "../../components/tracker/WhenField";
 import { cn } from "../../lib/utils";
 
 const RADIUS = 54;
@@ -28,6 +29,8 @@ export function MeditationPage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Activity | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [pastWhen, setPastWhen] = useState(nowDateTimeValue());
+  const [pastMinutes, setPastMinutes] = useState("");
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
@@ -83,6 +86,31 @@ export function MeditationPage() {
       announce(`Session saved · ${formatAmount((activity.durationSec ?? 0) / 60, "min")}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the session.");
+    }
+  };
+
+  const logPast = async () => {
+    if (!meditation) return;
+    const minutes = Number(pastMinutes);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      setError("Enter how many minutes you sat for.");
+      return;
+    }
+    try {
+      const startedAt = parseDateTimeInput(pastWhen);
+      await createActivity({
+        disciplineId: meditation.id,
+        occurredAt: startedAt,
+        endedAt: new Date(new Date(startedAt).getTime() + minutes * 60000).toISOString(),
+        durationSec: Math.round(minutes * 60),
+        unit: "min",
+        source: "manual"
+      });
+      setPastMinutes("");
+      setPastWhen(nowDateTimeValue());
+      announce(`Session added · ${formatAmount(minutes, "min")}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add that session.");
     }
   };
 
@@ -187,6 +215,32 @@ export function MeditationPage() {
         </div>
         <ErrorText>{error}</ErrorText>
       </GlowCard>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader
+          title="Log a session you already did"
+          description="Sat for ten minutes before you opened the app? Add it with the time it started."
+        />
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1.4fr_0.6fr]">
+          <WhenField value={pastWhen} onChange={setPastWhen} label="Started at" />
+          <Field label="Minutes">
+            <Input
+              type="number"
+              min="1"
+              inputMode="numeric"
+              placeholder="10"
+              value={pastMinutes}
+              onChange={(event) => setPastMinutes(event.target.value)}
+            />
+          </Field>
+        </div>
+        <div className="mt-3 flex justify-end">
+          <Button size="sm" variant="secondary" onClick={() => void logPast()}>
+            Add past session
+          </Button>
+        </div>
+        <ErrorText>{error}</ErrorText>
+      </Card>
 
       <div className="grid grid-cols-3 gap-2">
         <StatTile label="Total time" value={formatAmount(stats.totalMinutes, "min")} />

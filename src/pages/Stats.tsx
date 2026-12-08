@@ -15,10 +15,12 @@ import {
   measureOf,
   progressForDate,
   readingStats,
+  sleepStats,
   streakFor,
   timerStats,
   waterStats
 } from "../lib/stats";
+import { formatMinutes } from "../lib/date";
 import { ActivityHeatmap } from "../components/ui/activity-heatmap";
 import { PageHeader, Pill, SegmentedControl, StatTile } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
@@ -51,6 +53,9 @@ export function StatsPage() {
   );
   const heatUnit = selected ? selected.unit : "entries";
   const booksCompleted = books.filter((book) => book.status === "completed").length;
+  const sleepActivities = activities.filter((activity) => activity.disciplineId === "sleep");
+  const wakeActivities = activities.filter((activity) => activity.disciplineId === "wake");
+  const sleep = sleepStats(sleepActivities, wakeActivities);
 
   return (
     <div className="space-y-5">
@@ -78,6 +83,22 @@ export function StatsPage() {
         <StatTile label="Avg consistency" value={`${general.consistencyPct}%`} />
         <StatTile label="Targets met today" value={`${general.targetsMetToday}/${general.activeDisciplines}`} />
       </div>
+
+      {sleep.nights > 0 ? (
+        <Card className="p-4 sm:p-5">
+          <SectionHeader
+            title="Sleep"
+            description="Paired bedtimes and wake-ups. A bedtime after midnight belongs to the night that follows."
+            action={<Pill>{sleep.nights} nights</Pill>}
+          />
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatTile label="Average" value={sleep.avgMinutes != null ? formatMinutes(sleep.avgMinutes) : "—"} />
+            <StatTile label="Bedtime" value={sleep.avgBedtime} />
+            <StatTile label="Wake up" value={sleep.avgWake} />
+            <StatTile label="Shortest" value={sleep.shortestMinutes != null ? formatMinutes(sleep.shortestMinutes) : "—"} />
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -132,6 +153,10 @@ export function StatsPage() {
               metrics.push({ label: "Total time", value: formatAmount(meditation.totalMinutes, "min") });
               metrics.push({ label: "Avg session", value: formatAmount(meditation.avgMinutes, "min") });
               metrics.push({ label: "Sessions", value: meditation.sessions });
+            } else if (discipline.id === "sleep" || discipline.id === "wake") {
+              metrics.push({ label: "Avg sleep", value: sleep.avgMinutes != null ? formatMinutes(sleep.avgMinutes) : "—" });
+              metrics.push({ label: "Avg bed", value: sleep.avgBedtime });
+              metrics.push({ label: "Avg wake", value: sleep.avgWake });
             } else if (discipline.id === "reading") {
               const reading = readingStats(own);
               metrics.push({ label: "Pages read", value: formatAmount(reading.pages, "pages") });

@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { BarChart3, CalendarDays, Layers, Settings, Sun } from "lucide-react";
 import { db } from "../../lib/db";
 import { cn } from "../../lib/utils";
+import { disciplinePath } from "../../lib/nav";
 import { DisciplineIcon } from "../ui/discipline-icon";
 import { UpdateBanner } from "./UpdateBanner";
 
@@ -90,17 +91,7 @@ export function AppShell() {
             {enabled.map((discipline) => (
               <NavLink
                 key={discipline.id}
-                to={
-                  discipline.id === "water"
-                    ? "/water"
-                    : discipline.id === "meals"
-                      ? "/meals"
-                      : discipline.id === "meditation"
-                        ? "/meditation"
-                        : discipline.id === "reading"
-                          ? "/reading"
-                          : `/discipline/${discipline.id}`
-                }
+                to={disciplinePath(discipline.id)}
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] transition-colors",

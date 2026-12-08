@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Activity, Discipline } from "./types";
 import {
+  buildSleepNights,
   groupByDate,
   mealStats,
   progressForDate,
   readingStats,
+  sleepStats,
   streakFor,
   targetForDate,
   timerStats,
@@ -137,6 +139,25 @@ describe("water, meals, reading and timers", () => {
     const stats = readingStats([session]);
     expect(stats.pages).toBe(30);
     expect(stats.sessions).toBe(1);
+  });
+
+  it("pairs a bedtime with the wake-up that follows it", () => {
+    const bed = { ...activity("2026-01-05", 1, 23, "sleep"), tracking: "moment" as const };
+    const wake = { ...activity("2026-01-06", 1, 7, "wake"), tracking: "moment" as const };
+    const nights = buildSleepNights([bed], [wake]);
+    expect(nights).toHaveLength(1);
+    expect(nights[0]!.minutes).toBe(480);
+    expect(nights[0]!.date).toBe("2026-01-06");
+
+    const stats = sleepStats([bed], [wake]);
+    expect(stats.nights).toBe(1);
+    expect(stats.avgMinutes).toBe(480);
+    expect(stats.lastNight?.wake).toBe(wake.occurredAt);
+  });
+
+  it("leaves out a wake-up with no bedtime before it", () => {
+    const wake = { ...activity("2026-01-06", 1, 7, "wake"), tracking: "moment" as const };
+    expect(buildSleepNights([], [wake])).toHaveLength(0);
   });
 
   it("totals timer minutes", () => {

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Utensils } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
+import { formatShortDate, formatTime, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, todayKey } from "../../lib/date";
 import { MEAL_LABELS, MEAL_OPTIONS } from "../../lib/display";
 import { logMeal } from "../../lib/repo";
 import { formatMinutes } from "../../lib/date";
@@ -10,6 +10,7 @@ import { formatAmount, groupByDate, mealStats, progressForDate, targetForDate } 
 import type { Activity, MealType } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
+import { WhenField } from "../../components/tracker/WhenField";
 import { PageHeader, Pill, StatTile } from "../../components/ui/misc";
 import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -26,6 +27,7 @@ export function MealsPage() {
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [when, setWhen] = useState(nowDateTimeValue());
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
@@ -47,8 +49,9 @@ export function MealsPage() {
     setBusy(true);
     setError(null);
     try {
-      const activity = await logMeal(meals.id, meal);
+      const activity = await logMeal(meals.id, meal, undefined, parseDateTimeInput(when));
       setFlash(`${MEAL_LABELS[meal]} logged · ${formatTime(activity.occurredAt)}`);
+      setWhen(nowDateTimeValue());
       window.setTimeout(() => setFlash(null), 3500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not log that meal.");
@@ -104,8 +107,11 @@ export function MealsPage() {
       </GlowCard>
 
       <Card className="p-4 sm:p-5">
-        <SectionHeader title="Log a meal" description="One tap. Timestamped now. Edit the time or add a note afterwards." action={<Utensils size={16} className="text-[#f2b544]/70" />} />
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <SectionHeader title="Log a meal" description="Remembered breakfast at 9? Set the time first, then tap the meal." action={<Utensils size={16} className="text-[#f2b544]/70" />} />
+        <div className="mt-4">
+          <WhenField value={when} onChange={setWhen} label="Ate at" hint="Backdate a meal you forgot to log — the calendar and stats use this time." />
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {MEAL_OPTIONS.map((meal) => (
             <button
               key={meal.value}
@@ -115,7 +121,7 @@ export function MealsPage() {
               className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-4 text-left transition-all hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.06] active:scale-[0.98]"
             >
               <span className="text-[14px] font-medium text-white/85">{meal.label}</span>
-              <span className="mt-1 block text-[10px] text-white/30">Log now</span>
+              <span className="mt-1 block text-[10px] text-white/30">Log at {formatTime(parseDateTimeInput(when))}</span>
             </button>
           ))}
         </div>

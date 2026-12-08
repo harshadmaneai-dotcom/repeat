@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { databaseName, setStoredUserKey, storedUserKey } from "./db";
 import { isCloudConfigured, supabase } from "./supabase";
 import { syncNow } from "./sync";
+import { startHeartbeat } from "./heartbeat";
 
 export type SessionStatus = "loading" | "needs-auth" | "ready";
 
@@ -119,6 +120,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [signedIn]);
+
+  // Keeps the hosted backend from pausing after a quiet week, signed in or not.
+  useEffect(() => {
+    if (!isCloudConfigured) return;
+    return startHeartbeat();
+  }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error("Cloud accounts are not configured in this build.");

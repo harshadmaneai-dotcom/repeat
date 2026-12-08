@@ -73,6 +73,8 @@ function builtin(
 
 export const SEED_DISCIPLINES: Discipline[] = [
   builtin("water", "Water", "Sip steadily through the day.", "droplets", "#2ee6b6", "numeric", "ml", 2500, "daily", 10),
+  builtin("wake", "Wake up", "The moment you actually got out of bed.", "sunrise", "#f2b544", "moment", "log", 1, "daily", 12),
+  builtin("sleep", "Sleep", "The moment you actually went to bed.", "moon", "#8b8cf7", "moment", "log", 1, "daily", 14),
   builtin("meals", "Meals", "Breakfast, lunch, dinner, snacks.", "utensils", "#f2b544", "event", "meals", 3, "daily", 20),
   builtin("meditation", "Meditation", "A few quiet minutes, repeated.", "flower-2", "#a78bfa", "timer", "min", 10, "daily", 30),
   builtin("reading", "Reading", "Pages add up faster than you think.", "book-open", "#4d8df7", "numeric", "pages", 20, "daily", 40),
@@ -126,6 +128,25 @@ export class RepeatDatabase extends Dexie {
       settings: "key",
       tombstones: "id, table, deletedAt"
     });
+    // Wake up / Sleep arrived after the first release, so existing accounts get them too.
+    this.version(3)
+      .stores({
+        disciplines: "id, enabled, sortOrder, kind, archivedAt",
+        activities: "id, disciplineId, localDate, occurredAt, bookId, [disciplineId+localDate], [localDate+occurredAt]",
+        waterPresets: "id, sortOrder",
+        books: "id, status, updatedAt",
+        chapters: "id, bookId",
+        activeTimers: "id",
+        settings: "key",
+        tombstones: "id, table, deletedAt"
+      })
+      .upgrade(async (transaction) => {
+        const table = transaction.table("disciplines");
+        for (const seed of SEED_DISCIPLINES) {
+          const existing = await table.get(seed.id);
+          if (!existing) await table.add(seed);
+        }
+      });
     this.on("populate", () => seedDatabase(this));
   }
 }
@@ -142,5 +163,5 @@ export async function recordTombstone(table: string, rowId: string, deletedAt = 
   await db.tombstones.put({ id: `${table}:${rowId}`, table, rowId, deletedAt });
 }
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 export const SCHEMA_VERSION = 1;

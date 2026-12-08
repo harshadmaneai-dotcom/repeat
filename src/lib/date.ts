@@ -170,6 +170,23 @@ export function parseDateTimeInput(value: string): string {
   return new Date(value).toISOString();
 }
 
+export function nowDateTimeValue(): string {
+  return dateTimeInputValue(new Date().toISOString());
+}
+
+/** "Today · 9:05 AM" style label for a datetime-local value. */
+export function describeDateTimeInput(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Set a date and time";
+  return `${relativeDayLabel(toDateKey(date))} · ${formatTime(date)}`;
+}
+
+/** True when the chosen moment is today, so copy can say "today" instead of a date. */
+export function isTodayValue(value: string): boolean {
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && toDateKey(date) === todayKey();
+}
+
 export function relativeDayLabel(key: string): string {
   const today = todayKey();
   const yesterday = toDateKey(subDays(fromDateKey(today), 1));

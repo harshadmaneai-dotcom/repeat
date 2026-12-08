@@ -1,4 +1,4 @@
-export type TrackingType = "numeric" | "event" | "duration" | "timer" | "custom";
+export type TrackingType = "numeric" | "event" | "duration" | "timer" | "custom" | "moment";
 export type TargetPeriod = "daily" | "weekly";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type BookStatus = "want" | "reading" | "completed" | "paused";

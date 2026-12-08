@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, Droplets, Play, Utensils } from "lucide-react";
+import { Check, Droplets, Play, Sunrise, Utensils } from "lucide-react";
 import { db } from "../../lib/db";
 import { MEAL_OPTIONS } from "../../lib/display";
-import { addWater, logMeal } from "../../lib/repo";
-import { formatTime, nowIso } from "../../lib/date";
+import { addWater, createActivity, logMeal } from "../../lib/repo";
+import { describeDateTimeInput, formatTime, nowDateTimeValue, parseDateTimeInput } from "../../lib/date";
 import type { Discipline, MealType } from "../../lib/types";
 import { Card, SectionHeader } from "../ui/card";
 import { Button } from "../ui/button";
+import { WhenField } from "./WhenField";
 import { cn } from "../../lib/utils";
 
 export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
@@ -16,21 +17,27 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
   const presets = useLiveQuery(() => db.waterPresets.orderBy("sortOrder").toArray(), [], []);
   const [flash, setFlash] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [when, setWhen] = useState(nowDateTimeValue());
   const water = disciplines.find((discipline) => discipline.id === "water" && discipline.enabled);
   const meals = disciplines.find((discipline) => discipline.id === "meals" && discipline.enabled);
   const meditation = disciplines.find((discipline) => discipline.id === "meditation" && discipline.enabled);
+  const wake = disciplines.find((discipline) => discipline.id === "wake" && discipline.enabled);
+  const sleep = disciplines.find((discipline) => discipline.id === "sleep" && discipline.enabled);
 
   const announce = (message: string) => {
     setFlash(message);
     window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3500);
   };
 
+  const at = () => parseDateTimeInput(when);
+
   const logWater = async (amount: number, label: string) => {
     if (!water || busy) return;
     setBusy(true);
     try {
-      await addWater(water.id, amount, label);
-      announce(`${amount} ml logged at ${formatTime(nowIso())}`);
+      const activity = await addWater(water.id, amount, label, at());
+      announce(`${amount} ml logged · ${formatTime(activity.occurredAt)}`);
+      setWhen(nowDateTimeValue());
     } catch (error) {
       announce(error instanceof Error ? error.message : "Could not add water.");
     } finally {
@@ -38,14 +45,35 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
     }
   };
 
-  const logMealNow = async (meal: MealType) => {
+  const logMealAt = async (meal: MealType) => {
     if (!meals || busy) return;
     setBusy(true);
     try {
-      const activity = await logMeal(meals.id, meal);
+      const activity = await logMeal(meals.id, meal, undefined, at());
       announce(`${meal[0]!.toUpperCase()}${meal.slice(1)} logged for ${formatTime(activity.occurredAt)}`);
+      setWhen(nowDateTimeValue());
     } catch (error) {
       announce(error instanceof Error ? error.message : "Could not log that meal.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const logMoment = async (discipline: Discipline) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const activity = await createActivity({
+        disciplineId: discipline.id,
+        occurredAt: at(),
+        value: 1,
+        unit: discipline.unit,
+        source: "quick"
+      });
+      announce(`${discipline.name} · ${formatTime(activity.occurredAt)}`);
+      setWhen(nowDateTimeValue());
+    } catch (error) {
+      announce(error instanceof Error ? error.message : "Could not log that moment.");
     } finally {
       setBusy(false);
     }
@@ -55,9 +83,17 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
     <Card className="p-4 sm:p-5">
       <SectionHeader
         title="Quick log"
-        description="One action, timestamped now."
-        action={<span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[10px] text-white/40">Right now</span>}
+        description="Log it now, or set the time it really happened."
+        action={
+          <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[10px] text-white/45">
+            {describeDateTimeInput(when)}
+          </span>
+        }
       />
+
+      <div className="mt-3">
+        <WhenField value={when} onChange={setWhen} label="Log for" />
+      </div>
 
       {water ? (
         <div className="mt-4">
@@ -92,12 +128,44 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
                 key={meal.value}
                 type="button"
                 disabled={busy}
-                onClick={() => void logMealNow(meal.value)}
+                onClick={() => void logMealAt(meal.value)}
                 className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-2 py-2.5 text-[11.5px] font-medium text-white/70 transition-colors hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.07] hover:text-white active:scale-[0.98]"
               >
                 {meal.label}
               </button>
             ))}
+          </div>
+        </div>
+      ) : null}
+
+      {wake || sleep ? (
+        <div className="mt-4">
+          <p className="mb-2 flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-white/30">
+            <Sunrise size={11} /> Sleep rhythm
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {sleep ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void logMoment(sleep)}
+                className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-[#8b8cf7]/30 hover:bg-[#8b8cf7]/[0.07]"
+              >
+                <span className="block text-[12px] font-medium text-white/85">Went to bed</span>
+                <span className="mt-0.5 block text-[9.5px] text-white/35">at {formatTime(at())}</span>
+              </button>
+            ) : null}
+            {wake ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void logMoment(wake)}
+                className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.07]"
+              >
+                <span className="block text-[12px] font-medium text-white/85">Woke up</span>
+                <span className="mt-0.5 block text-[9.5px] text-white/35">at {formatTime(at())}</span>
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -110,6 +178,9 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
         ) : null}
         <Button variant="ghost" size="sm" onClick={() => navigate("/reading")}>
           Log reading
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => navigate("/sleep")}>
+          Sleep detail
         </Button>
         <Button variant="ghost" size="sm" onClick={() => navigate("/calendar")}>
           Open timeline

@@ -9,6 +9,9 @@ const publishableKey = (
 /** Cloud accounts and sync are optional: without credentials Repeat stays purely local. */
 export const isCloudConfigured = Boolean(url && publishableKey);
 
+export const supabaseUrl = url ?? "";
+export const supabaseKey = publishableKey ?? "";
+
 export const supabase: SupabaseClient | null = isCloudConfigured
   ? createClient(url!, publishableKey!, {
       auth: {
