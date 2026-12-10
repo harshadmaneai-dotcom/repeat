@@ -36,7 +36,7 @@ export function AuthPage() {
       } else {
         const result = await signUp(email, password);
         if (result.needsConfirmation) {
-          setNotice("Account created. Check your inbox for the confirmation link, then sign in.");
+          setNotice("Email confirmation is still enabled on the server. Turn off Confirm email in Supabase Auth settings to create accounts immediately.");
           setMode("signin");
         }
       }

@@ -6,7 +6,7 @@ const publishableKey = (
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)
 )?.trim();
 
-/** Cloud accounts and sync are optional: without credentials Repeat stays purely local. */
+/** Cloud accounts and sync are enabled when credentials are configured. */
 export const isCloudConfigured = Boolean(url && publishableKey);
 
 export const supabaseUrl = url ?? "";

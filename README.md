@@ -51,7 +51,7 @@ Every table is keyed by `(user_id, id)` and protected by row level security:
 `using (auth.uid() = user_id) with check (auth.uid() = user_id)`. The browser only ever holds the
 publishable key; the RLS policies — not client code — are what separate accounts.
 
-Email confirmation is enabled, so a new account must confirm its address before the first sign-in.
+Email/password accounts are supported. Confirm email should be disabled in Supabase Auth settings so a new account can be used immediately without email verification.
 
 ### Keeping the project awake
 

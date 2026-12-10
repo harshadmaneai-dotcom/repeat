@@ -2,46 +2,47 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.2",
-    "releasedAt": "2026-12-08",
+    "version": "1.0.3",
+    "releasedAt": "2026-12-10",
     "minVersion": "1.0.0",
     "notes": [
-      "Log something when you remember it: every logging control now takes the time it actually happened.",
-      "New Wake up and Sleep disciplines, plus a Sleep page that pairs bedtimes with wake-ups to show duration.",
-      "Windows desktop app: the installer runs Repeat in its own window with the same offline storage.",
-      "The backend now gets a light heartbeat every few minutes so a free Supabase project does not pause."
+      "Email and password accounts are restored with cloud sync.",
+      "No email verification is required for new accounts.",
+      "Every account keeps its own local database and history.",
+      "Log something when you remember it: every logging control takes the time it actually happened."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.2",
-      "releasedAt": "2026-12-08",
-      "versionCode": 3,
-      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.2.apk",
-      "sha256": "ebe2f607ed33a682972c8251b32929d662f448066931aab0629bf82e868e941a",
-      "size": 4332593,
+      "version": "1.0.3",
+      "releasedAt": "2026-12-10",
+      "versionCode": 4,
+      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.3.apk",
+      "sha256": "68646ed46463465cb3af08afc405169fbd1f8effc2cbe23b5d7dd7ececacbfee",
+      "size": 4332720,
       "notes": [
-        "Backdated meal, water, meditation and reading logs.",
-        "Wake up / Sleep tracking with night durations.",
+        "Email/password account creation and sign-in.",
+        "No email verification for new accounts.",
+        "Optional cloud sync; local storage remains the source of truth.",
         "Updates keep your existing data."
       ]
     },
     "desktop": {
-      "version": "1.0.2",
-      "releasedAt": "2026-12-08",
-      "url": "https://repeat-alpha-five.vercel.app/downloads/Repeat-Setup-1.0.2.exe",
-      "sha256": "7b52dad9759969c8b71eeb1394ad76db312dcdd1186ffbf4417c7343f114324e",
-      "size": 102098761,
+      "version": "1.0.3",
+      "releasedAt": "2026-12-10",
+      "url": "https://repeat-alpha-five.vercel.app/downloads/Repeat-Setup-1.0.3.exe",
+      "sha256": "0a533c96623d55d6b474d750f934141b6cde35304ef65e0a1c197bf912c8e89e",
+      "size": 102098973,
       "notes": [
         "First Windows release (Windows 10 and 11, x64, per-user install).",
         "Unsigned installer, so Windows SmartScreen asks for confirmation the first time."
       ]
     },
     "web": {
-      "version": "1.0.2",
-      "releasedAt": "2026-12-08",
+      "version": "1.0.3",
+      "releasedAt": "2026-12-10",
       "notes": [
-        "Backdating everywhere, Wake up / Sleep disciplines, backend heartbeat. Installable PWA with offline support."
+        "Email/password account creation and sign-in, no email verification. Installable PWA with local-first offline support."
       ]
     }
   }
