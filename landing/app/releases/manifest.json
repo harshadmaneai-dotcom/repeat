@@ -2,47 +2,53 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.3",
-    "releasedAt": "2026-12-10",
+    "version": "1.0.4",
+    "releasedAt": "2026-12-11",
     "minVersion": "1.0.0",
     "notes": [
-      "Email and password accounts are restored with cloud sync.",
-      "No email verification is required for new accounts.",
-      "Every account keeps its own local database and history.",
-      "Log something when you remember it: every logging control takes the time it actually happened."
+      "New ribbon logo and a violet theme across the app.",
+      "A date and time picker on every log control, so you can log something when it actually happened.",
+      "Dates now read as DD/MM/YYYY everywhere.",
+      "One Sleep section: bedtime and wake-up stay together in one entry.",
+      "Updates keep your existing history."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.3",
-      "releasedAt": "2026-12-10",
-      "versionCode": 4,
-      "url": "https://repeat-alpha-five.vercel.app/downloads/repeat-1.0.3.apk",
-      "sha256": "68646ed46463465cb3af08afc405169fbd1f8effc2cbe23b5d7dd7ececacbfee",
-      "size": 4332720,
+      "version": "1.0.4",
+      "releasedAt": "2026-12-11",
+      "versionCode": 5,
+      "url": "https://tryrepeat.vercel.app/downloads/repeat-1.0.4.apk",
+      "sha256": "023bbe5feb983737fdf699cd1f58ce32c92df2598117fce048d5bf6ebb3e22e0",
+      "size": 4009323,
       "notes": [
-        "Email/password account creation and sign-in.",
-        "No email verification for new accounts.",
-        "Optional cloud sync; local storage remains the source of truth.",
+        "New launcher icon from the ribbon logo.",
+        "Violet accents across every screen.",
+        "Backdated logging with the date and time picker.",
+        "One Sleep section that keeps the night in one entry.",
         "Updates keep your existing data."
       ]
     },
     "desktop": {
-      "version": "1.0.3",
-      "releasedAt": "2026-12-10",
-      "url": "https://repeat-alpha-five.vercel.app/downloads/Repeat-Setup-1.0.3.exe",
-      "sha256": "0a533c96623d55d6b474d750f934141b6cde35304ef65e0a1c197bf912c8e89e",
-      "size": 102098973,
+      "version": "1.0.4",
+      "releasedAt": "2026-12-11",
+      "url": "https://tryrepeat.vercel.app/downloads/Repeat-Setup-1.0.4.exe",
+      "sha256": "9680cfec25da2854c0302b1253260bac09a79b987061492d5cc6f3f925601a2c",
+      "size": 101669514,
       "notes": [
-        "First Windows release (Windows 10 and 11, x64, per-user install).",
-        "Unsigned installer, so Windows SmartScreen asks for confirmation the first time."
+        "New window and installer icon from the ribbon logo.",
+        "Violet accents across every screen.",
+        "Backdated logging with the date and time picker.",
+        "One Sleep section that keeps the night in one entry.",
+        "Unsigned installer, so Windows SmartScreen asks for confirmation the first time.",
+        "Updates keep your existing data."
       ]
     },
     "web": {
-      "version": "1.0.3",
-      "releasedAt": "2026-12-10",
+      "version": "1.0.4",
+      "releasedAt": "2026-12-11",
       "notes": [
-        "Email/password account creation and sign-in, no email verification. Installable PWA with local-first offline support."
+        "New ribbon logo and violet theme. Installable PWA with local-first offline support."
       ]
     }
   }

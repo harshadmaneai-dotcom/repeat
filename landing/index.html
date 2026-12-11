@@ -15,6 +15,8 @@
       content="Don't chase perfect days. Build repeatable ones. Water, meals, meditation, reading, exercise and custom disciplines in one quiet app."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tryrepeat.vercel.app/" />
+    <link rel="canonical" href="https://tryrepeat.vercel.app/" />
     <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
@@ -306,6 +308,7 @@
         display: block;
         height: 100%;
         border-radius: 99px;
+        width: var(--w, 100%);
         background: var(--bar);
       }
       .pct {
@@ -517,12 +520,268 @@
           width: 330px;
         }
       }
+      /* ---------- motion ---------- */
+      @keyframes drift {
+        0%, 100% {
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+        50% {
+          transform: translate3d(1.5%, -1.5%, 0) scale(1.05);
+        }
+      }
+      .glow {
+        animation: drift 26s ease-in-out infinite;
+        will-change: transform;
+      }
+
+      @keyframes sheen {
+        0% {
+          background-position: 180% 0;
+        }
+        100% {
+          background-position: -80% 0;
+        }
+      }
+      h1 em {
+        background-size: 220% 100%;
+        animation: sheen 10s linear infinite;
+      }
+
+      @keyframes float {
+        0%, 100% {
+          transform: translateY(0) rotate(-0.5deg);
+        }
+        50% {
+          transform: translateY(-12px) rotate(0.5deg);
+        }
+      }
+      .device {
+        animation: float 9s ease-in-out infinite;
+        will-change: transform;
+      }
+
+      @keyframes ping {
+        0% {
+          box-shadow: 0 0 0 0 rgba(143, 76, 247, 0.5);
+        }
+        70% {
+          box-shadow: 0 0 0 8px rgba(143, 76, 247, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(143, 76, 247, 0);
+        }
+      }
+      .eyebrow::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 99px;
+        background: #8f4cf7;
+        animation: ping 2.8s ease-out infinite;
+      }
+
+      @keyframes grow {
+        from {
+          width: 0;
+        }
+        to {
+          width: var(--w, 100%);
+        }
+      }
+      @keyframes growX {
+        from {
+          transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+      .hero.in .bar span {
+        animation: grow 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .hero.in .streak i.on {
+        transform-origin: left center;
+        animation: growX 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .hero.in .streak i.on:nth-child(2) { animation-delay: 70ms; }
+      .hero.in .streak i.on:nth-child(3) { animation-delay: 140ms; }
+      .hero.in .streak i.on:nth-child(4) { animation-delay: 210ms; }
+      .hero.in .streak i.on:nth-child(5) { animation-delay: 280ms; }
+      .hero.in .streak i.on:nth-child(6) { animation-delay: 350ms; }
+      .hero.in .streak i.on:nth-child(7) { animation-delay: 420ms; }
+      .hero.in .gcard {
+        animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: calc(var(--i, 0) * 90ms);
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .hero-copy {
+        animation: rise 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      /* scroll reveal */
+      .reveal {
+        opacity: 0;
+        transform: translateY(20px);
+        transition:
+          opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition-delay: calc(var(--i, 0) * 90ms);
+      }
+      .reveal.in {
+        opacity: 1;
+        transform: none;
+      }
+
+      /* nav on scroll */
+      header.nav {
+        transition: background 200ms ease, box-shadow 200ms ease;
+      }
+      header.nav.scrolled {
+        background: rgba(21, 21, 23, 0.94);
+        box-shadow: 0 18px 44px -34px rgba(0, 0, 0, 0.95);
+      }
+
+      /* buttons */
+      .btn {
+        position: relative;
+        overflow: hidden;
+      }
+      .btn-primary::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.3) 50%, transparent 75%);
+        transform: translateX(-130%);
+        transition: transform 750ms ease;
+      }
+      .btn-primary:hover::after {
+        transform: translateX(130%);
+      }
+      .btn-primary:hover {
+        transform: translateY(-1px);
+      }
+
+      /* cards */
+      .feature {
+        transition:
+          transform 240ms ease,
+          border-color 240ms ease,
+          box-shadow 240ms ease;
+      }
+      .feature:hover {
+        transform: translateY(-4px);
+        border-color: rgba(122, 47, 242, 0.38);
+        box-shadow: 0 30px 60px -40px rgba(122, 47, 242, 0.7);
+      }
+      .feature .ico {
+        transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease;
+      }
+      .feature:hover .ico {
+        transform: rotate(-6deg) scale(1.08);
+        background: rgba(122, 47, 242, 0.26);
+      }
+
+      .other a {
+        transition:
+          transform 200ms ease,
+          border-color 200ms ease,
+          background 200ms ease;
+      }
+      .other a:hover {
+        transform: translateX(3px);
+        border-color: rgba(122, 47, 242, 0.35);
+        background: rgba(122, 47, 242, 0.08);
+      }
+      .other .arrow {
+        transition: transform 200ms ease, color 200ms ease;
+      }
+      .other a:hover .arrow {
+        transform: translateX(4px);
+        color: #c4a2fb;
+      }
+
+      .chip {
+        transition: border-color 180ms ease, color 180ms ease;
+      }
+      .chip:hover {
+        border-color: rgba(122, 47, 242, 0.4);
+        color: rgba(244, 244, 245, 0.82);
+      }
+
+      details {
+        transition: background 200ms ease;
+      }
+      summary::after {
+        transition: color 200ms ease, transform 200ms ease;
+      }
+      summary:hover::after {
+        color: #c4a2fb;
+      }
+
+      /* ---------- polish ---------- */
+      section[id] {
+        scroll-margin-top: 84px;
+      }
+      details {
+        border-radius: 12px;
+        padding-left: 6px;
+        padding-right: 6px;
+      }
+      details:hover {
+        background: rgba(255, 255, 255, 0.025);
+      }
+      details[open] {
+        background: rgba(255, 255, 255, 0.015);
+      }
+      .dl-card {
+        transition: border-color 240ms ease, box-shadow 300ms ease;
+      }
+      .dl-card:hover {
+        border-color: rgba(122, 47, 242, 0.3);
+        box-shadow: 0 60px 100px -80px rgba(122, 47, 242, 1);
+      }
+      .foot a {
+        transition: color 160ms ease;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         html {
           scroll-behavior: auto;
         }
+        .glow,
+        .device,
+        .hero-copy,
+        h1 em,
+        .eyebrow::before,
+        .hero.in .bar span,
+        .hero.in .streak i.on,
+        .hero.in .gcard {
+          animation: none;
+        }
+        .bar span {
+          width: var(--w, 100%);
+        }
+        .reveal {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+        .btn-primary::after {
+          display: none;
+        }
       }
     </style>
+    <noscript><style>.reveal { opacity: 1 !important; transform: none !important; }</style></noscript>
   </head>
   <body>
     <div class="glow" aria-hidden="true"></div>
@@ -545,7 +804,7 @@
     <main id="top">
       <section class="hero">
         <div class="wrap hero-grid">
-          <div>
+          <div class="hero-copy">
             <span class="eyebrow">Free · No ads · Works offline</span>
             <h1>Don't chase perfect days.<br /><em>Build repeatable ones.</em></h1>
             <p class="lede">
@@ -553,10 +812,10 @@
               place. Log a day in seconds, then watch the history add up.
             </p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="downloads/repeat-1.0.3.apk" download>Download for Android</a>
+              <a class="btn btn-primary" href="downloads/repeat-1.0.4.apk" download>Download for Android</a>
               <a class="btn btn-ghost" href="#download">Other platforms</a>
             </div>
-            <p class="fineprint">Android 7.0 and newer · v1.0.3 · your history stays yours</p>
+            <p class="fineprint">Android 7.0 and newer · v1.0.4 · your history stays yours</p>
           </div>
 
           <div class="device" aria-hidden="true">
@@ -572,7 +831,7 @@
                 <i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i>
               </div>
 
-              <div class="gcard" style="--tint: rgba(122, 47, 242, 0.35); --bar: #7a2ff2">
+              <div class="gcard" style="--tint: rgba(122, 47, 242, 0.35); --bar: #7a2ff2; --i: 1">
                 <div class="gcard-top">
                   <div>
                     <h4>Water</h4>
@@ -580,11 +839,11 @@
                   </div>
                   <span class="dot">◍</span>
                 </div>
-                <div class="bar"><span style="width: 70%"></span></div>
+                <div class="bar"><span style="--w: 70%"></span></div>
                 <div class="pct"><span>70%</span><span>+ 250 ml</span></div>
               </div>
 
-              <div class="gcard" style="--tint: rgba(167, 139, 250, 0.3); --bar: #a78bfa">
+              <div class="gcard" style="--tint: rgba(167, 139, 250, 0.3); --bar: #a78bfa; --i: 2">
                 <div class="gcard-top">
                   <div>
                     <h4>Meditation</h4>
@@ -592,11 +851,11 @@
                   </div>
                   <span class="dot">✳</span>
                 </div>
-                <div class="bar"><span style="width: 100%"></span></div>
+                <div class="bar"><span style="--w: 100%"></span></div>
                 <div class="pct"><span>Done for today</span><span>✓</span></div>
               </div>
 
-              <div class="gcard" style="--tint: rgba(242, 181, 68, 0.28); --bar: #f2b544">
+              <div class="gcard" style="--tint: rgba(242, 181, 68, 0.28); --bar: #f2b544; --i: 3">
                 <div class="gcard-top">
                   <div>
                     <h4>Meals</h4>
@@ -604,11 +863,11 @@
                   </div>
                   <span class="dot">◗</span>
                 </div>
-                <div class="bar"><span style="width: 66%"></span></div>
+                <div class="bar"><span style="--w: 66%"></span></div>
                 <div class="pct"><span>Dinner left</span><span>+ log</span></div>
               </div>
 
-              <div class="gcard" style="--tint: rgba(77, 141, 247, 0.28); --bar: #4d8df7">
+              <div class="gcard" style="--tint: rgba(77, 141, 247, 0.28); --bar: #4d8df7; --i: 4">
                 <div class="gcard-top">
                   <div>
                     <h4>Reading</h4>
@@ -616,7 +875,7 @@
                   </div>
                   <span class="dot">❏</span>
                 </div>
-                <div class="bar"><span style="width: 70%"></span></div>
+                <div class="bar"><span style="--w: 70%"></span></div>
                 <div class="pct"><span>6 pages left</span><span>+ pages</span></div>
               </div>
             </div>
@@ -626,7 +885,7 @@
 
       <section id="features">
         <div class="wrap">
-          <div class="sec-head">
+          <div class="sec-head reveal">
             <h2>Everything you repeat, in one quiet place</h2>
             <p>
               Five built-in disciplines start you off. Add your own and Repeat treats them as first-class: targets,
@@ -634,7 +893,7 @@
             </p>
           </div>
           <div class="grid3">
-            <div class="feature">
+            <div class="feature reveal" style="--i: 0">
               <div class="ico">◍</div>
               <h3>Disciplines that fit</h3>
               <p>
@@ -642,7 +901,7 @@
                 targets and an optional days-per-week rule.
               </p>
             </div>
-            <div class="feature">
+            <div class="feature reveal" style="--i: 1">
               <div class="ico">▤</div>
               <h3>One honest calendar</h3>
               <p>
@@ -650,7 +909,7 @@
                 never becomes permanent history.
               </p>
             </div>
-            <div class="feature">
+            <div class="feature reveal" style="--i: 2">
               <div class="ico">◫</div>
               <h3>Stats that don't flatter</h3>
               <p>
@@ -658,7 +917,7 @@
                 to look better than it was.
               </p>
             </div>
-            <div class="feature">
+            <div class="feature reveal" style="--i: 0">
               <div class="ico">◷</div>
               <h3>Timers that survive</h3>
               <p>
@@ -666,7 +925,7 @@
                 full reload — because the elapsed time comes from timestamps.
               </p>
             </div>
-            <div class="feature">
+            <div class="feature reveal" style="--i: 1">
               <div class="ico">⟳</div>
               <h3>Targets keep their history</h3>
               <p>
@@ -674,7 +933,7 @@
                 took effect, so past days never silently change.
               </p>
             </div>
-            <div class="feature">
+            <div class="feature reveal" style="--i: 2">
               <div class="ico">☁</div>
               <h3>Yours, on every device</h3>
               <p>
@@ -688,14 +947,14 @@
 
       <section id="download">
         <div class="wrap">
-          <div class="dl-card">
+          <div class="dl-card reveal">
             <div class="dl-grid">
               <div>
                 <h3>Get Repeat</h3>
                 <p>Install it on Android or Windows, or open it in the browser and add it to your home screen.</p>
                 <div class="cta-row">
-                  <a class="btn btn-primary" href="downloads/repeat-1.0.3.apk" download>Download APK · v1.0.3</a>
-                  <a class="btn btn-secondary" href="downloads/Repeat-Setup-1.0.3.exe" download>Windows installer</a>
+                  <a class="btn btn-primary" href="downloads/repeat-1.0.4.apk" download>Download APK · v1.0.4</a>
+                  <a class="btn btn-secondary" href="downloads/Repeat-Setup-1.0.4.exe" download>Windows installer</a>
                 </div>
                 <div class="dl-meta">
                   <span class="chip">Android 7+</span>
@@ -719,8 +978,8 @@
                   <span> How updates work <small>You always choose when to install</small> </span>
                   <span class="arrow">→</span>
                 </a>
-                <a href="downloads/Repeat-Setup-1.0.3.exe" download>
-                  <span> Windows desktop app <small>Installer · Windows 10 and 11 · v1.0.3</small> </span>
+                <a href="downloads/Repeat-Setup-1.0.4.exe" download>
+                  <span> Windows desktop app <small>Installer · Windows 10 and 11 · v1.0.4</small> </span>
                   <span class="arrow">→</span>
                 </a>
               </div>
@@ -731,10 +990,10 @@
 
       <section id="questions">
         <div class="wrap">
-          <div class="sec-head">
+          <div class="sec-head reveal">
             <h2>Questions</h2>
           </div>
-          <details open>
+          <details class="reveal" open>
             <summary>Do I need an account?</summary>
             <p>
               No. Repeat starts working the moment it opens and stores everything on your device. An account is only
@@ -742,28 +1001,28 @@
               tracking offline.
             </p>
           </details>
-          <details>
+          <details class="reveal">
             <summary>What happens to my data if I update?</summary>
             <p>
               Nothing is deleted. Updates replace the app, not your history, and every release keeps the same local
               storage. You can also export a full JSON backup or a CSV at any time from Settings.
             </p>
           </details>
-          <details>
+          <details class="reveal">
             <summary>Can two people use the same phone?</summary>
             <p>
               Yes. Each account gets its own local database on the device, so signing in as someone else never shows
               the previous person's history.
             </p>
           </details>
-          <details>
+          <details class="reveal">
             <summary>Does it work offline?</summary>
             <p>
               Always. Repeat writes to the device first and syncs later when a connection is available, so a flight
               or a dead zone never blocks a log entry.
             </p>
           </details>
-          <details>
+          <details class="reveal">
             <summary>Is there a desktop app?</summary>
             <p>
               Yes. The Windows installer (Windows 10 and 11) runs Repeat in its own window with the same offline
@@ -771,7 +1030,7 @@
               It is built from the same source as the Android and web versions.
             </p>
           </details>
-          <details>
+          <details class="reveal">
             <summary>I forgot to log something earlier. Can I backdate it?</summary>
             <p>
               Every log control has a time field. Pick the time you actually had breakfast or drank that glass of
@@ -779,7 +1038,7 @@
               line up. Sleep works the same way: set the bedtime and the wake-up you actually had.
             </p>
           </details>
-          <details>
+          <details class="reveal">
             <summary>What is the APK, and is it safe?</summary>
             <p>
               The APK is the Android build of Repeat, installed directly rather than through an app store. It is the
@@ -794,7 +1053,7 @@
       <div class="wrap foot">
         <div class="brand">
           <img class="mark" src="assets/app-icon.png" alt="" width="26" height="26" style="width: 26px; height: 26px; border-radius: 9px" />
-          <span style="font-size: 13px; color: rgba(244, 244, 245, 0.55)">Repeat · v1.0.3</span>
+          <span style="font-size: 13px; color: rgba(244, 244, 245, 0.55)">Repeat · v1.0.4</span>
         </div>
         <div style="display: flex; gap: 18px">
           <a href="#features">Features</a>
@@ -812,6 +1071,45 @@
         links.forEach(function (link) {
           link.setAttribute("href", appUrl);
         });
+      })();
+
+      // Nav gets a solid background after a short scroll.
+      (function () {
+        var nav = document.querySelector("header.nav");
+        if (!nav) return;
+        var update = function () {
+          nav.classList.toggle("scrolled", window.scrollY > 14);
+        };
+        update();
+        window.addEventListener("scroll", update, { passive: true });
+      })();
+
+      // Hero mock fills its bars and streak once the page is ready.
+      (function () {
+        var hero = document.querySelector(".hero");
+        if (hero) hero.classList.add("in");
+      })();
+
+      // Reveal sections and cards as they come into view.
+      (function () {
+        var items = document.querySelectorAll(".reveal");
+        var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (calm || !("IntersectionObserver" in window)) {
+          items.forEach(function (el) { el.classList.add("in"); });
+          return;
+        }
+        var io = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("in");
+                io.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+        );
+        items.forEach(function (el) { io.observe(el); });
       })();
     </script>
   </body>

@@ -3,7 +3,7 @@
 **Consistency beats intensity.** A consistency tracker for water, meals, meditation, reading, exercise and any
 custom discipline — local-first, with optional accounts and cloud sync.
 
-Live: **https://repeat-alpha-five.vercel.app** (landing page) · **https://repeat-alpha-five.vercel.app/app/** (web app)
+Live: **https://tryrepeat.vercel.app** (landing page) · **https://tryrepeat.vercel.app/app/** (web app)
 
 ## Run it
 
