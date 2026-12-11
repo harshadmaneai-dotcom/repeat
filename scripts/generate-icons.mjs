@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Generates every Repeat icon from the single source artwork in assets/logo.webp:
+ * Generates every Kivo icon from the single source artwork in assets/logo.webp:
  * PWA icons, favicons, the landing page assets, the Android launcher icons and the
  * Electron installer icon. Run with `bun run icons`.
  *

@@ -20,7 +20,7 @@ function BootScreen() {
       <div className="app-bg" aria-hidden="true" />
       <img
         src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
-        alt="Repeat"
+        alt="Kivo"
         width={56}
         height={56}
         className="h-14 w-14 animate-pulse rounded-[18px]"

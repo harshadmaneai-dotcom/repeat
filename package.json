@@ -1,8 +1,8 @@
 {
   "name": "repeat",
   "private": true,
-  "version": "1.0.5",
-  "description": "Repeat — consistency beats intensity.",
+  "version": "1.0.6",
+  "description": "Kivo — consistency beats intensity.",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -55,13 +55,13 @@
   },
   "build": {
     "appId": "app.repeat.tracker",
-    "productName": "Repeat",
+    "productName": "Kivo",
         "directories": { "output": "release" },
     "icon": "build/icon.ico",
     "files": ["dist/**/*", "electron/**/*", "package.json"],
     "win": {
       "target": ["nsis"],
-      "artifactName": "Repeat-Setup-${version}.${ext}"
+      "artifactName": "Kivo-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

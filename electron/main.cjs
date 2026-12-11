@@ -18,7 +18,7 @@ function createWindow() {
     minWidth: 380,
     minHeight: 620,
     backgroundColor: "#151517",
-    title: "Repeat",
+    title: "Kivo",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -47,7 +47,7 @@ function fetchBuffer(url, redirects = 0) {
       return;
     }
     const client = url.startsWith("https:") ? https : http;
-    const request = client.get(url, { headers: { "user-agent": "Repeat-Updater" } }, (response) => {
+    const request = client.get(url, { headers: { "user-agent": "Kivo-Updater" } }, (response) => {
       if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         const next = new URL(response.headers.location, url).toString();
         response.resume();
@@ -109,7 +109,7 @@ ipcMain.handle("repeat:install", async (_event, payload) => {
     if (!payload || typeof payload.url !== "string" || typeof payload.sha256 !== "string" || !payload.sha256) {
       return { ok: false, message: "The update is missing a download URL or checksum." };
     }
-    const fileName = path.basename(String(payload.fileName || "Repeat-Setup.exe")).replace(/[^\w.-]/g, "_");
+    const fileName = path.basename(String(payload.fileName || "Kivo-Setup.exe")).replace(/[^\w.-]/g, "_");
     if (!fileName.toLowerCase().endsWith(".exe")) {
       return { ok: false, message: "Desktop updates must be a Windows installer." };
     }
@@ -123,7 +123,7 @@ ipcMain.handle("repeat:install", async (_event, payload) => {
     const child = spawn(target, [], { detached: true, stdio: "ignore", windowsHide: false });
     child.unref();
     setTimeout(() => app.quit(), 600);
-    return { ok: true, message: "Installer started. Repeat will close and your data will be kept." };
+    return { ok: true, message: "Installer started. Kivo will close and your data will be kept." };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The update could not be installed." };
   }

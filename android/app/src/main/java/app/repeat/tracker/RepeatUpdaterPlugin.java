@@ -42,7 +42,7 @@ public class RepeatUpdaterPlugin extends Plugin {
     }
 
     private static String safeName(String name) {
-        String cleaned = name == null ? "repeat-update.apk" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+        String cleaned = name == null ? "kivo-update.apk" : name.replaceAll("[^A-Za-z0-9._-]", "_");
         if (!cleaned.toLowerCase().endsWith(".apk")) cleaned = cleaned + ".apk";
         return cleaned;
     }
@@ -109,7 +109,7 @@ public class RepeatUpdaterPlugin extends Plugin {
             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.getPackageName()));
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(settings);
-            call.reject("Allow Repeat to install unknown apps, then try again.");
+            call.reject("Allow Kivo to install unknown apps, then try again.");
             return;
         }
         executor.execute(() -> {
@@ -120,7 +120,7 @@ public class RepeatUpdaterPlugin extends Plugin {
                 connection.setInstanceFollowRedirects(true);
                 connection.setConnectTimeout(20000);
                 connection.setReadTimeout(60000);
-                connection.setRequestProperty("User-Agent", "Repeat-Updater");
+                connection.setRequestProperty("User-Agent", "Kivo-Updater");
                 int status = connection.getResponseCode();
                 if (status != 200) {
                     call.reject("The update download failed with HTTP " + status + ".");
@@ -144,12 +144,12 @@ public class RepeatUpdaterPlugin extends Plugin {
                 PackageInfo archive = manager.getPackageArchiveInfo(target.getAbsolutePath(), 0);
                 if (archive == null || !context.getPackageName().equals(archive.packageName)) {
                     target.delete();
-                    call.reject("That file is not a Repeat APK.");
+                    call.reject("That file is not a Kivo APK.");
                     return;
                 }
                 if (!signaturesMatch(manager, target)) {
                     target.delete();
-                    call.reject("The update is signed with a different key and cannot be installed over Repeat.");
+                    call.reject("The update is signed with a different key and cannot be installed over Kivo.");
                     return;
                 }
                 pendingVersionCode = archive.versionCode;
@@ -176,7 +176,7 @@ public class RepeatUpdaterPlugin extends Plugin {
             boolean changed = installed.versionCode != pendingVersionCode || !String.valueOf(installed.versionName).equals(pendingVersionName);
             if (changed) {
                 response.put("status", "started");
-                response.put("message", "Installed version " + installed.versionName + ". Repeat will restart with your data intact.");
+                response.put("message", "Installed version " + installed.versionName + ". Kivo will restart with your data intact.");
             } else {
                 response.put("status", "failed");
                 response.put("message", "The update was not applied. You are still on version " + installed.versionName + ".");

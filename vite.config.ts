@@ -13,8 +13,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ["icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon.ico", "icons/favicon-32.png"],
       manifest: {
-        name: "Repeat — Consistency beats intensity",
-        short_name: "Repeat",
+        name: "Kivo — Consistency beats intensity",
+        short_name: "Kivo",
         description: "A local-first personal consistency tracker. Don't chase perfect days. Build repeatable ones.",
         theme_color: "#151517",
         background_color: "#151517",

@@ -146,7 +146,7 @@ export function SettingsPage() {
   const runImport = async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) {
-      setImportMessage("Choose a Repeat backup file first.");
+      setImportMessage("Choose a Kivo backup file first.");
       return;
     }
     if (importMode === "replace" && !window.confirm("Replace all local data with this backup? This cannot be undone.")) return;
@@ -267,7 +267,7 @@ export function SettingsPage() {
               <p className="mt-0.5 text-[10px] text-white/25">
                 {heartbeatAt
                   ? `Backend kept awake · last ping ${new Date(heartbeatAt).toLocaleTimeString()}`
-                  : "Backend heartbeat every 4 minutes while Repeat is open."}
+                  : "Backend heartbeat every 4 minutes while Kivo is open."}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={() => void runSync()} disabled={syncing}>
@@ -329,7 +329,7 @@ export function SettingsPage() {
       <Card className="p-4 sm:p-5">
         <SectionHeader
           title="Updates"
-          description="Repeat checks a signed release manifest. Your database is never removed during an update."
+          description="Kivo checks a signed release manifest. Your database is never removed during an update."
           action={<Pill>{platformLabel()}</Pill>}
         />
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -367,7 +367,7 @@ export function SettingsPage() {
       </Card>
 
       <Card className="p-4 sm:p-5">
-        <SectionHeader title="About Repeat" description="Consistency beats intensity. Don't chase perfect days — build repeatable ones." />
+        <SectionHeader title="About Kivo" description="Consistency beats intensity. Don't chase perfect days — build repeatable ones." />
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Pill>v{version}</Pill>
           <Pill>Offline-first</Pill>
@@ -375,7 +375,7 @@ export function SettingsPage() {
           <Pill>IndexedDB</Pill>
         </div>
         <p className="mt-3 text-[11px] leading-5 text-white/30">
-          Repeat stores everything locally in your browser or app profile. Export a backup before switching devices or clearing site data.
+          Kivo stores everything locally in your browser or app profile. Export a backup before switching devices or clearing site data.
         </p>
       </Card>
     </div>

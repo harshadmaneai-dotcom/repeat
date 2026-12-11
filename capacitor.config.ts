@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "app.repeat.tracker",
-  appName: "Repeat",
+  appName: "Kivo",
   webDir: "dist",
   backgroundColor: "#151517",
   android: { backgroundColor: "#151517", allowMixedContent: false },

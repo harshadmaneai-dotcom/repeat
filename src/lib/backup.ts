@@ -94,7 +94,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function validateBackup(raw: unknown): BackupPayload {
   if (!isRecord(raw) || raw.app !== "repeat" || !isRecord(raw.data)) {
-    throw new ValidationError("This file is not a Repeat backup.");
+    throw new ValidationError("This file is not a Kivo backup.");
   }
   const data = raw.data;
   for (const key of ["disciplines", "activities", "waterPresets", "books", "chapters", "settings"] as const) {

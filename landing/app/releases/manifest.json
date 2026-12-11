@@ -2,56 +2,47 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.5",
+    "version": "1.0.6",
     "releasedAt": "2026-12-11",
     "minVersion": "1.0.0",
     "notes": [
-      "The ribbon logo now shows as the browser favicon, the home screen icon on Android and the Windows app and installer icon.",
-      "New ribbon logo and a violet theme across the app.",
-      "A date and time picker on every log control, so you can log something when it actually happened.",
-      "Dates now read as DD/MM/YYYY everywhere.",
-      "One Sleep section: bedtime and wake-up stay together in one entry.",
+      "The app is now called Kivo. The logo is unchanged.",
+      "Windows installer and Android package use the Kivo name.",
+      "Your existing history is kept. Updates install over the old app.",
       "Updates keep your existing history."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "releasedAt": "2026-12-11",
-      "versionCode": 6,
-      "url": "https://tryrepeat.vercel.app/downloads/repeat-1.0.5.apk",
-      "sha256": "433b11923de59496318ee696df0abf70ff56fdc6bf44604b1b21e8685f071dc8",
-      "size": 4097085,
+      "versionCode": 7,
+      "url": "https://tryrepeat.vercel.app/downloads/kivo-1.0.6.apk",
+      "sha256": "58ab80ebbe96340fef529fbcb64ec70534be58a011d5620ebca963bb626a8c74",
+      "size": 4096724,
       "notes": [
-        "Launcher icon fixed: the ribbon logo shows on the home screen and in the app list.",
-        "New launcher icon from the ribbon logo.",
-        "Violet accents across every screen.",
-        "Backdated logging with the date and time picker.",
-        "One Sleep section that keeps the night in one entry.",
-        "Updates keep your existing data."
+        "The app is now called Kivo in the app list and on the home screen.",
+        "Logo unchanged.",
+        "Your existing data is kept."
       ]
     },
     "desktop": {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "releasedAt": "2026-12-11",
-      "url": "https://tryrepeat.vercel.app/downloads/Repeat-Setup-1.0.5.exe",
-      "sha256": "aadc0642bb0bd6b24e960ed18a9042e742db7e40e0683b0f13154215158aa6a6",
-      "size": 101871077,
+      "url": "https://tryrepeat.vercel.app/downloads/Kivo-Setup-1.0.6.exe",
+      "sha256": "a4adf348ecfdb226ab0638090aa3e8ad892b87c11d1ccf58f79c59b33e173025",
+      "size": 101870972,
       "notes": [
-        "Setup and app icon fixed: the ribbon logo shows on the installer, the Start menu shortcut and the taskbar.",
-        "New window and installer icon from the ribbon logo.",
-        "Violet accents across every screen.",
-        "Backdated logging with the date and time picker.",
-        "One Sleep section that keeps the night in one entry.",
-        "Unsigned installer, so Windows SmartScreen asks for confirmation the first time.",
-        "Updates keep your existing data."
+        "The app is now called Kivo in the window title, the Start menu and the installer.",
+        "Logo unchanged.",
+        "Your existing data is kept."
       ]
     },
     "web": {
-      "version": "1.0.5",
+      "version": "1.0.6",
       "releasedAt": "2026-12-11",
       "notes": [
-        "Favicon and installed-app icon fixed so the ribbon logo shows in the browser tab and on the home screen."
+        "The app is now called Kivo in the browser tab and on the home screen."
       ]
     }
   }

@@ -20,14 +20,14 @@ function Logo({ compact = false }: { compact?: boolean }) {
     <div className="flex items-center gap-2.5">
       <img
         src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
-        alt="Repeat"
+        alt="Kivo"
         width={36}
         height={36}
         className="h-9 w-9 rounded-[13px] shadow-[0_10px_28px_-14px_rgba(126,90,255,0.95)]"
       />
       {!compact ? (
         <div className="leading-tight">
-          <p className="text-[16px] font-semibold tracking-[-0.01em] text-white">Repeat</p>
+          <p className="text-[16px] font-semibold tracking-[-0.01em] text-white">Kivo</p>
           <p className="text-[10px] tracking-[0.02em] text-white/35">Consistency beats intensity.</p>
         </div>
       ) : null}
@@ -129,7 +129,7 @@ export function AppShell() {
             <Settings size={16} strokeWidth={1.8} />
             Settings
           </NavLink>
-          <p className="mt-3 px-3 text-[10px] text-white/20">Repeat v{__APP_VERSION__} · local-first</p>
+          <p className="mt-3 px-3 text-[10px] text-white/20">Kivo v{__APP_VERSION__} · local-first</p>
         </div>
       </aside>
 

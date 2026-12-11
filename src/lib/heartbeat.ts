@@ -4,7 +4,7 @@ import { isCloudConfigured, supabaseKey, supabaseUrl } from "./supabase";
 /**
  * Free Supabase projects pause after a week without traffic. A tiny authenticated
  * health request every few minutes counts as activity and keeps the backend warm
- * while Repeat is open — it never touches user rows.
+ * while Kivo is open — it never touches user rows.
  */
 export const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
 const HEARTBEAT_KEY = "sync.lastHeartbeatAt";

@@ -126,7 +126,7 @@ export async function checkForUpdates(): Promise<UpdateCheck> {
         minimumVersion: null,
         download:
           available && info.url && info.sha256
-            ? { url: info.url, sha256: info.sha256, fileName: `Repeat-Setup-${info.version}.exe`, version: info.version }
+            ? { url: info.url, sha256: info.sha256, fileName: `Kivo-Setup-${info.version}.exe`, version: info.version }
             : null,
         error: null
       };
@@ -152,7 +152,7 @@ export async function checkForUpdates(): Promise<UpdateCheck> {
         ? {
             url: entry.url,
             sha256: entry.sha256,
-            fileName: platform === "android" ? `repeat-${entry.version}.apk` : `Repeat-Setup-${entry.version}.exe`,
+            fileName: platform === "android" ? `kivo-${entry.version}.apk` : `Kivo-Setup-${entry.version}.exe`,
             version: entry.version
           }
         : null;

@@ -25,7 +25,7 @@ export function UpdateBanner() {
           <RefreshCw size={15} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-white">A new version of Repeat is ready</p>
+          <p className="text-[13px] font-medium text-white">A new version of Kivo is ready</p>
           <p className="mt-0.5 text-[11.5px] leading-4 text-white/45">Your data stays on this device.</p>
           <div className="mt-2.5 flex gap-2">
             <Button

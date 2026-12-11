@@ -69,12 +69,12 @@ export function AuthPage() {
         <div className="mb-7 flex flex-col items-center text-center">
           <img
             src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
-            alt="Repeat"
+            alt="Kivo"
             width={56}
             height={56}
             className="h-14 w-14 rounded-[20px] shadow-[0_18px_50px_-18px_rgba(126,90,255,0.95)]"
           />
-          <h1 className="mt-4 text-[26px] font-semibold tracking-[-0.02em] text-white">Repeat</h1>
+          <h1 className="mt-4 text-[26px] font-semibold tracking-[-0.02em] text-white">Kivo</h1>
           <p className="mt-1 text-[12.5px] text-white/40">Consistency beats intensity.</p>
         </div>
 
@@ -147,7 +147,7 @@ export function AuthPage() {
           <div className="flex items-start gap-2.5">
             <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#b98cff]" />
             <p className="text-[11.5px] leading-5 text-white/40">
-              Each account keeps its own data. Repeat still writes to this device first, so it works offline and
+              Each account keeps its own data. Kivo still writes to this device first, so it works offline and
               syncs when you are back online.
             </p>
           </div>

@@ -1,4 +1,4 @@
-# Repeat
+# Kivo
 
 **Consistency beats intensity.** A consistency tracker for water, meals, meditation, reading, exercise and any
 custom discipline — local-first, with optional accounts and cloud sync.
@@ -20,7 +20,7 @@ installer icon — from `assets/logo.webp` through `scripts/generate-icons.mjs`.
 
 ## Accounts and sync
 
-Repeat writes to the device first. Accounts add a second copy of the same data, per user.
+Kivo writes to the device first. Accounts add a second copy of the same data, per user.
 
 - **Local-first always.** Everything lands in IndexedDB before anything touches the network, so the app keeps
   working with no connection, no account, or no backend.
@@ -98,8 +98,8 @@ bun run build && rm -rf landing/app && cp -r dist landing/app
 cd landing && vercel deploy --prod --yes --project repeat
 ```
 
-The Android download points at `downloads/repeat-1.0.1.apk`, the desktop download at
-`downloads/Repeat-Setup-1.0.1.exe`. When you ship a new build, add the new file rather
+The Android download points at `downloads/kivo-1.0.6.apk`, the desktop download at
+`downloads/Kivo-Setup-1.0.6.exe`. When you ship a new build, add the new file rather
 than overwriting the old one, and bump the version in `package.json`, `android/app/build.gradle`,
 `public/releases/manifest.json` and the links in `landing/index.html`.
 
@@ -122,7 +122,7 @@ The Android project is checked in under `android/`. `RepeatUpdaterPlugin.java`:
 5. opens it through `FileProvider` + the package installer,
 6. re-checks the installed version when the installer returns before reporting success.
 
-`REQUEST_INSTALL_PACKAGES` is declared; the first update asks the user to allow installs from Repeat. The WebView profile is untouched, so data survives.
+`REQUEST_INSTALL_PACKAGES` is declared; the first update asks the user to allow installs from Kivo. The WebView profile is untouched, so data survives.
 
 ```bash
 bun run build
@@ -149,9 +149,9 @@ bun run electron:build   # NSIS installer in release/
 Set `REPEAT_UPDATE_MANIFEST_URL` to the hosted manifest when packaging; without it the app reads the bundled `dist/releases/manifest.json`. `platforms.desktop` carries the installer `url`, `sha256` and `size` for desktop updates.
 
 ```bash
-./node_modules/.bin/electron-builder --win   # release/Repeat-Setup-1.0.1.exe
-cp release/Repeat-Setup-1.0.1.exe landing/downloads/
-shasum -a 256 landing/downloads/Repeat-Setup-1.0.1.exe
+./node_modules/.bin/electron-builder --win   # release/Kivo-Setup-1.0.6.exe
+cp release/Kivo-Setup-1.0.6.exe landing/downloads/
+shasum -a 256 landing/downloads/Kivo-Setup-1.0.6.exe
 ```
 
 Then add the hash to `public/releases/manifest.json` → `platforms.desktop` and rebuild so `landing/app` carries it.
