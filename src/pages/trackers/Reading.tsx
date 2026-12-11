@@ -7,6 +7,7 @@ import { addChapter, createBook, deleteBook, deleteChapter, logReadingSession, u
 import { consistencyForRange, formatAmount, groupByDate, progressForDate, readingStats, streakFor } from "../../lib/stats";
 import type { Activity, Book, BookStatus, Chapter } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
+import { DateTimeField } from "../../components/tracker/DateTimeField";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
 import { PageHeader, Pill, StatTile } from "../../components/ui/misc";
 import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
@@ -198,12 +199,6 @@ export function ReadingPage() {
         <Progress value={progress.pct} color={reading.color} className="relative z-10 mt-4" height={6} />
       </GlowCard>
 
-      <div className="grid grid-cols-3 gap-2">
-        <StatTile label="Pages · 30 days" value={formatAmount(stats.pages, "pages")} />
-        <StatTile label="Sessions" value={stats.sessions} note={`${stats.days} active days`} />
-        <StatTile label="Books finished" value={booksCompleted} />
-      </div>
-
       <section>
         <SectionHeader title="Library" description="Books, chapters and progress. Everything stays on this device." className="mb-3" />
         {books.length ? (
@@ -259,6 +254,12 @@ export function ReadingPage() {
           </Card>
         )}
       </section>
+
+      <div className="grid grid-cols-3 gap-2">
+        <StatTile label="Pages · 30 days" value={formatAmount(stats.pages, "pages")} />
+        <StatTile label="Sessions" value={stats.sessions} note={`${stats.days} active days`} />
+        <StatTile label="Books finished" value={booksCompleted} />
+      </div>
 
       <div aria-live="polite" className={cn("-mt-2 min-h-5 text-[11px]", flash ? "text-[#8db8ff]" : "text-transparent")}>
         {flash ?? "."}
@@ -415,7 +416,11 @@ export function ReadingPage() {
                   </Select>
                 </Field>
                 <Field label="When">
-                  <Input type="datetime-local" value={sessionForm.dateTime} onChange={(event) => setSessionForm({ ...sessionForm, dateTime: event.target.value })} />
+                  <DateTimeField
+                    value={sessionForm.dateTime}
+                    onChange={(dateTime) => setSessionForm({ ...sessionForm, dateTime })}
+                    label="Session time"
+                  />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Start page">

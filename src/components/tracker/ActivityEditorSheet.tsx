@@ -8,6 +8,7 @@ import type { Activity, ActivityPatch, Book, Discipline, MealType } from "../../
 import { Button } from "../ui/button";
 import { ErrorText, Field, Input, Select, Textarea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
+import { DateTimeField } from "./DateTimeField";
 
 export function ActivityEditorSheet({
   activity,
@@ -111,7 +112,13 @@ export function ActivityEditorSheet({
       open={open}
       onClose={onClose}
       title={discipline?.name ?? "Activity"}
-      description={book ? `Reading · ${book.title}` : formatAmount(activity.value ?? activity.durationSec ?? 0, activity.unit ?? "")}
+      description={
+        book
+          ? `Reading · ${book.title}`
+          : activity.tracking === "moment"
+            ? "Moment of the day"
+            : formatAmount(activity.value ?? activity.durationSec ?? 0, activity.unit ?? "")
+      }
       footer={
         <div className="flex items-center justify-between gap-3">
           <Button variant={confirmingDelete ? "danger" : "ghost"} size="sm" onClick={remove} disabled={saving}>
@@ -131,7 +138,7 @@ export function ActivityEditorSheet({
     >
       <div className="space-y-4">
         <Field label="Date & time">
-          <Input type="datetime-local" value={dateTime} onChange={(event) => setDateTime(event.target.value)} />
+          <DateTimeField value={dateTime} onChange={setDateTime} label="Date and time" />
         </Field>
 
         {isMeal ? (

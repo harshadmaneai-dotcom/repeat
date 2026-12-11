@@ -5,7 +5,16 @@ import { Check, Droplets, Play, Sunrise, Utensils } from "lucide-react";
 import { db } from "../../lib/db";
 import { MEAL_OPTIONS } from "../../lib/display";
 import { addWater, createActivity, logMeal } from "../../lib/repo";
-import { describeDateTimeInput, formatTime, nowDateTimeValue, parseDateTimeInput } from "../../lib/date";
+import {
+  describeDateTimeInput,
+  formatDate,
+  formatTime,
+  isTodayValue,
+  nowDateTimeValue,
+  parseDateTimeInput,
+  todayKey,
+  toDateKey
+} from "../../lib/date";
 import type { Discipline, MealType } from "../../lib/types";
 import { Card, SectionHeader } from "../ui/card";
 import { Button } from "../ui/button";
@@ -30,13 +39,20 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
   };
 
   const at = () => parseDateTimeInput(when);
+  const backdated = !isTodayValue(when);
+
+  /** Past entries say which day they belong to, so a backdated log is never a surprise. */
+  const stampFor = (occurredAt: string, localDate: string) => {
+    const day = localDate || toDateKey(occurredAt);
+    return day === todayKey() ? formatTime(occurredAt) : `${formatDate(day)} · ${formatTime(occurredAt)}`;
+  };
 
   const logWater = async (amount: number, label: string) => {
     if (!water || busy) return;
     setBusy(true);
     try {
       const activity = await addWater(water.id, amount, label, at());
-      announce(`${amount} ml logged · ${formatTime(activity.occurredAt)}`);
+      announce(`${amount} ml logged · ${stampFor(activity.occurredAt, activity.localDate)}`);
       setWhen(nowDateTimeValue());
     } catch (error) {
       announce(error instanceof Error ? error.message : "Could not add water.");
@@ -50,7 +66,7 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
     setBusy(true);
     try {
       const activity = await logMeal(meals.id, meal, undefined, at());
-      announce(`${meal[0]!.toUpperCase()}${meal.slice(1)} logged for ${formatTime(activity.occurredAt)}`);
+      announce(`${meal[0]!.toUpperCase()}${meal.slice(1)} logged for ${stampFor(activity.occurredAt, activity.localDate)}`);
       setWhen(nowDateTimeValue());
     } catch (error) {
       announce(error instanceof Error ? error.message : "Could not log that meal.");
@@ -70,7 +86,7 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
         unit: discipline.unit,
         source: "quick"
       });
-      announce(`${discipline.name} · ${formatTime(activity.occurredAt)}`);
+      announce(`${discipline.name} · ${stampFor(activity.occurredAt, activity.localDate)}`);
       setWhen(nowDateTimeValue());
     } catch (error) {
       announce(error instanceof Error ? error.message : "Could not log that moment.");
@@ -83,7 +99,7 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
     <Card className="p-4 sm:p-5">
       <SectionHeader
         title="Quick log"
-        description="Log it now, or set the time it really happened."
+        description="Log it now, or pick the day and time it really happened."
         action={
           <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[10px] text-white/45">
             {describeDateTimeInput(when)}
@@ -94,6 +110,21 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
       <div className="mt-3">
         <WhenField value={when} onChange={setWhen} label="Log for" />
       </div>
+
+      {backdated ? (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#f2b544]/25 bg-[#f2b544]/[0.08] px-3 py-2">
+          <p className="text-[11px] leading-4 text-[#ffd27a]">
+            Filling in <span className="font-medium">{describeDateTimeInput(when)}</span>. The entry lands on that day, not today.
+          </p>
+          <button
+            type="button"
+            onClick={() => setWhen(nowDateTimeValue())}
+            className="shrink-0 rounded-full bg-white/[0.08] px-2.5 py-1 text-[10.5px] font-medium text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white"
+          >
+            Back to now
+          </button>
+        </div>
+      ) : null}
 
       {water ? (
         <div className="mt-4">
@@ -187,8 +218,8 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
         </Button>
       </div>
 
-      <div aria-live="polite" className={cn("mt-3 flex min-h-5 items-center gap-1.5 text-[11px]", flash ? "text-[#6df3d2]" : "text-transparent")}>
-        {flash ? <Check size={12} /> : null}
+      <div aria-live="polite" className={cn("mt-3 flex min-h-5 items-center gap-1.5 text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>
+        {flash ? <Check size={12} className="animate-pop" /> : null}
         {flash ?? "."}
       </div>
     </Card>

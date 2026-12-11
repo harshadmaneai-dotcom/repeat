@@ -9,6 +9,7 @@ import { formatAmount, groupByDate, measureOf, progressForDate, streakFor } from
 import type { Activity } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
+import { WhenField } from "../../components/tracker/WhenField";
 import { PageHeader, Pill, StatTile } from "../../components/ui/misc";
 import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -142,7 +143,7 @@ export function DisciplineTrackerPage() {
         eyebrow="Discipline"
         title={discipline.name}
         description={discipline.description}
-        action={<Pill>{formatAmount(progress.target, progress.unit)} / {progress.period === "daily" ? "day" : "week"}</Pill>}
+        action={<Pill>{progress.targetLabel}</Pill>}
       />
 
       <GlowCard color={discipline.color} className="p-5">
@@ -152,8 +153,14 @@ export function DisciplineTrackerPage() {
               {progress.period === "daily" ? "Today" : "This week"}
             </p>
             <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
-              {formatAmount(progress.current, progress.unit)}
-              <span className="text-[14px] font-normal text-white/35"> of {formatAmount(progress.target, progress.unit)}</span>
+              {isMoment ? (
+                progress.met ? "Logged" : "Not yet"
+              ) : (
+                <>
+                  {formatAmount(progress.current, progress.unit)}
+                  <span className="text-[14px] font-normal text-white/35"> of {formatAmount(progress.target, progress.unit)}</span>
+                </>
+              )}
             </p>
             <p className="mt-1.5 text-[11.5px] text-white/40">{streak.count}-{streak.unit === "week" ? "week" : "day"} streak</p>
           </div>
@@ -191,7 +198,7 @@ export function DisciplineTrackerPage() {
               </div>
             </>
           )}
-          <div aria-live="polite" className={cn("mt-3 min-h-5 text-center text-[11px]", flash ? "text-[#6df3d2]" : "text-transparent")}>{flash ?? "."}</div>
+          <div aria-live="polite" className={cn("mt-3 min-h-5 text-center text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>{flash ?? "."}</div>
           <ErrorText>{error}</ErrorText>
         </Card>
       ) : (
@@ -217,19 +224,19 @@ export function DisciplineTrackerPage() {
                 <Input type="number" min="0" inputMode="numeric" value={minutes} placeholder="30" onChange={(event) => setMinutes(event.target.value)} />
               </Field>
             ) : null}
-            <Field label="When">
-              <Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
-            </Field>
+            <div className="sm:col-span-2">
+              <WhenField value={when} onChange={setWhen} label="When did it happen" />
+            </div>
             <Field label={isNumeric || isDuration ? "Note (optional)" : "Description (optional)"} className={isNumeric || isDuration ? "sm:col-span-2" : ""}>
               <Input value={note} placeholder={isEvent ? "What happened?" : "Anything worth remembering"} onChange={(event) => setNote(event.target.value)} />
             </Field>
           </div>
           <div className="mt-3 flex justify-end">
             <Button onClick={() => void log()} disabled={busy}>
-              <Plus size={14} /> {busy ? "Saving…" : isMoment ? "Log at this time" : "Log"}
+              <Plus size={14} /> {busy ? "Saving…" : isMoment ? "Save this time" : "Save entry"}
             </Button>
           </div>
-          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#6df3d2]" : "text-transparent")}>{flash ?? "."}</div>
+          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>{flash ?? "."}</div>
           <ErrorText>{error}</ErrorText>
         </Card>
       )}

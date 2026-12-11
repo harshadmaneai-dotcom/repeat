@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowUpRight, Flame } from "lucide-react";
 import { db } from "../lib/db";
 import { lastNDays, todayKey } from "../lib/date";
-import { disciplinePath } from "../lib/nav";
+import { disciplinePath, withoutSleepCompanion } from "../lib/nav";
 import {
   consistencyForRange,
   dailySeries,
@@ -44,7 +44,9 @@ export function StatsPage() {
   const keys = lastNDays(days);
   const from = keys[0]!;
   const grouped = useMemo(() => groupByDate(activities), [activities]);
-  const enabled = disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+  const enabled = withoutSleepCompanion(
+    disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt)
+  );
   const general = generalStats(enabled, grouped, activities, from, today, today, weekStartsOn);
   const selected = filter === "all" ? null : enabled.find((discipline) => discipline.id === filter) ?? null;
   const heatmapData = useMemo(
@@ -79,7 +81,7 @@ export function StatsPage() {
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <StatTile label="Active days" value={general.activeDays} note={`of ${days}`} />
-        <StatTile label="Current streak" value={`${general.streak} d`} color="#2ee6b6" />
+        <StatTile label="Current streak" value={`${general.streak} ${general.streak === 1 ? "day" : "days"}`} color="#b98cff" />
         <StatTile label="Avg consistency" value={`${general.consistencyPct}%`} />
         <StatTile label="Targets met today" value={`${general.targetsMetToday}/${general.activeDisciplines}`} />
       </div>
@@ -121,7 +123,7 @@ export function StatsPage() {
             days={days}
             endDate={today}
             unit={heatUnit}
-            color={selected?.color ?? "#2ee6b6"}
+            color={selected?.color ?? "#7a2ff2"}
             cellSize={11}
             defaultView="calendar"
           />

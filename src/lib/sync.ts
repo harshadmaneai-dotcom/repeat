@@ -58,7 +58,7 @@ function disciplineFromRow(row: Row): Discipline {
     name: String(row.name ?? "Untitled"),
     description: String(row.description ?? ""),
     icon: String(row.icon ?? "target"),
-    color: String(row.color ?? "#2ee6b6"),
+    color: String(row.color ?? "#7a2ff2"),
     tracking: (row.tracking ?? "numeric") as Discipline["tracking"],
     kind: row.kind === "builtin" ? "builtin" : "custom",
     unit: String(row.unit ?? ""),

@@ -51,7 +51,9 @@ Every table is keyed by `(user_id, id)` and protected by row level security:
 `using (auth.uid() = user_id) with check (auth.uid() = user_id)`. The browser only ever holds the
 publishable key; the RLS policies — not client code — are what separate accounts.
 
-Email/password accounts are supported. Confirm email should be disabled in Supabase Auth settings so a new account can be used immediately without email verification.
+Email/password accounts are supported and need no email confirmation. A `before insert` trigger on
+`auth.users` (`confirm_new_user_email`, migration `auto_confirm_new_users`) sets `email_confirmed_at`
+at insert time, so `/auth/v1/signup` returns a session and the new account is usable at once.
 
 ### Keeping the project awake
 
@@ -66,7 +68,8 @@ project alive while it is closed — for that, use a scheduled request from a ma
 - **Today** — streak header, a glow card per discipline, quick log and today's timeline.
 - **Disciplines** — seven editable built-ins plus custom disciplines with six tracking modes (`numeric`, `event`, `duration`, `timer`, `custom`, `moment`).
 - **Sleep** — `wake` and `sleep` are `moment` disciplines: each log is a timestamp, and the Sleep page pairs each wake-up with the bedtime before it (a bedtime after midnight belongs to the night that follows) to compute duration, averages and a 14-night chart.
-- **Backdating** — every log control carries its own `datetime-local`. Quick log, meals, water, meditation, reading and generic disciplines all accept a past time, so a breakfast at 9:00 and a lunch at 12:00 can be entered at 14:00. The chosen time is what the activity stores, so calendar, timeline and stats agree.
+- **Backdating** — every log control carries the same picker (`DateTimeField`): quick day buttons, a month calendar and an hour/minute stepper. Quick log, meals, water, meditation, reading and generic disciplines all accept a past time, so a breakfast at 9:00 and a lunch at 12:00 can be entered at 14:00. The chosen time is what the activity stores, so calendar, timeline and stats agree.
+- **Date format** — every date reads DD/MM/YYYY (for example 11/12/2026), and a moment shows as `11/12/2026 · 5:24 PM`. The native browser field was replaced because it follows the device locale.
 - **Calendar** — day / week / month views with chronological timelines, gaps, and editable entries.
 - **Statistics** — consistency heatmap (adapted component in `src/components/ui/activity-heatmap.tsx`) and per-discipline stats.
 - **Settings** — account and sync, target editing, week start, JSON backup, CSV export, validated restore, update checker.

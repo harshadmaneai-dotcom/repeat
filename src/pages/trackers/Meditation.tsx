@@ -27,6 +27,7 @@ export function MeditationPage() {
   const [now, setNow] = useState(Date.now());
   const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [timerError, setTimerError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Activity | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [pastWhen, setPastWhen] = useState(nowDateTimeValue());
@@ -57,6 +58,7 @@ export function MeditationPage() {
   const announce = (message: string) => {
     setFlash(message);
     setError(null);
+    setTimerError(null);
     window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3500);
   };
 
@@ -65,8 +67,9 @@ export function MeditationPage() {
     try {
       await startTimer(meditation.id);
       setConfirmDiscard(false);
+      setTimerError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start the timer.");
+      setTimerError(err instanceof Error ? err.message : "Could not start the timer.");
     }
   };
 
@@ -75,7 +78,7 @@ export function MeditationPage() {
       if (timer?.state === "running") await pauseTimer();
       else await resumeTimer();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the timer.");
+      setTimerError(err instanceof Error ? err.message : "Could not update the timer.");
     }
   };
 
@@ -85,7 +88,7 @@ export function MeditationPage() {
       const activity = await saveTimerSession(timer);
       announce(`Session saved · ${formatAmount((activity.durationSec ?? 0) / 60, "min")}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the session.");
+      setTimerError(err instanceof Error ? err.message : "Could not save the session.");
     }
   };
 
@@ -213,7 +216,7 @@ export function MeditationPage() {
         <div aria-live="polite" className={cn("relative z-10 mt-3 min-h-5 text-center text-[11px] sm:text-left", flash ? "text-[#cfc2ff]" : "text-transparent")}>
           {flash ?? "."}
         </div>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText>{timerError}</ErrorText>
       </GlowCard>
 
       <Card className="p-4 sm:p-5">

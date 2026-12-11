@@ -18,9 +18,13 @@ function BootScreen() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
       <div className="app-bg" aria-hidden="true" />
-      <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-[18px] bg-[#2ee6b6] text-[18px] font-bold text-[#06251e]">
-        R
-      </div>
+      <img
+        src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
+        alt="Repeat"
+        width={56}
+        height={56}
+        className="h-14 w-14 animate-pulse rounded-[18px]"
+      />
     </div>
   );
 }

@@ -11,7 +11,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
 export const GlowCard = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { color?: string }
->(function GlowCard({ className, color = "#2ee6b6", style, ...props }, ref) {
+>(function GlowCard({ className, color = "#7a2ff2", style, ...props }, ref) {
   return (
     <div
       ref={ref}

@@ -2,7 +2,7 @@ import { cn } from "../../lib/utils";
 
 export function Progress({
   value,
-  color = "#2ee6b6",
+  color = "#7a2ff2",
   className,
   height = 6
 }: {

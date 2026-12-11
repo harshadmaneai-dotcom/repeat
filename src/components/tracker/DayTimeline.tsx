@@ -57,7 +57,7 @@ export function DayTimeline({
                 <span className="relative flex w-7 shrink-0 flex-col items-center">
                   <span
                     className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08]"
-                    style={{ backgroundColor: `${discipline?.color ?? "#2ee6b6"}1a` }}
+                    style={{ backgroundColor: `${discipline?.color ?? "#7a2ff2"}1a` }}
                   >
                     <DisciplineIcon name={discipline?.icon ?? "sparkles"} size={13} color={discipline?.color} />
                   </span>

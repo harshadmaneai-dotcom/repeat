@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Cloud, CloudOff, Download, FileJson, FileSpreadsheet, LogOut, RefreshCw, ShieldCheck, Upload, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Cloud, CloudOff, Download, FileJson, FileSpreadsheet, LogOut, RefreshCw, ShieldCheck, Upload, UserRound } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../lib/db";
 import { downloadBackup, downloadCsv, importBackup } from "../lib/backup";
-import { formatShortDate } from "../lib/date";
+import { formatDateTime, formatShortDate } from "../lib/date";
 import { platformLabel } from "../lib/platform";
 import { setSetting, updateDiscipline } from "../lib/repo";
+import { withoutSleepCompanion } from "../lib/nav";
 import { targetForDate } from "../lib/stats";
 import { checkForUpdates, getCurrentVersion, runUpdate } from "../lib/updates";
 import { useSession } from "../lib/auth";
@@ -45,7 +47,9 @@ export function SettingsPage() {
 
   const weekStart = weekSetting?.value === "sunday" ? "sunday" : "monday";
   const lastBackup = typeof backupSetting?.value === "string" ? backupSetting.value : null;
-  const enabled = disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+  const enabled = withoutSleepCompanion(
+    disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt)
+  );
 
   useEffect(() => {
     void getCurrentVersion().then(setVersion).catch(() => setVersion(__APP_VERSION__));
@@ -180,29 +184,37 @@ export function SettingsPage() {
               <div key={discipline.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[12.5px] font-medium text-white/80">{discipline.name}</p>
-                  <p className="text-[10px] text-white/30">{discipline.unit} · {discipline.targetHistory.length} target {discipline.targetHistory.length === 1 ? "revision" : "revisions"}</p>
+                  <p className="text-[10px] text-white/30">
+                    {discipline.tracking === "moment" ? "One per day" : `Target in ${discipline.unit}`}
+                  </p>
                 </div>
-                <Input
-                  type="number"
-                  min="0"
-                  inputMode="decimal"
-                  aria-label={`${discipline.name} target amount`}
-                  className="w-[5.5rem] py-1.5 text-[12px]"
-                  value={draft.amount}
-                  onChange={(event) => changeDraft(discipline, { amount: event.target.value })}
-                />
-                <Select
-                  aria-label={`${discipline.name} target period`}
-                  className="w-[6.5rem] py-1.5 text-[12px]"
-                  value={draft.period}
-                  onChange={(event) => changeDraft(discipline, { period: event.target.value as TargetPeriod })}
-                >
-                  <option value="daily">per day</option>
-                  <option value="weekly">per week</option>
-                </Select>
-                <Button size="sm" variant={savedId === discipline.id ? "secondary" : "outline"} onClick={() => void saveTarget(discipline)}>
-                  {savedId === discipline.id ? "Saved" : "Update"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <div className="w-[5.5rem]">
+                    <Input
+                      type="number"
+                      min="0"
+                      inputMode="decimal"
+                      aria-label={`${discipline.name} target amount`}
+                      className="py-1.5 text-[12px]"
+                      value={draft.amount}
+                      onChange={(event) => changeDraft(discipline, { amount: event.target.value })}
+                    />
+                  </div>
+                  <div className="w-[7rem]">
+                    <Select
+                      aria-label={`${discipline.name} target period`}
+                      className="py-1.5 text-[12px]"
+                      value={draft.period}
+                      onChange={(event) => changeDraft(discipline, { period: event.target.value as TargetPeriod })}
+                    >
+                      <option value="daily">per day</option>
+                      <option value="weekly">per week</option>
+                    </Select>
+                  </div>
+                  <Button size="sm" variant={savedId === discipline.id ? "secondary" : "outline"} onClick={() => void saveTarget(discipline)}>
+                    {savedId === discipline.id ? "Saved" : "Save"}
+                  </Button>
+                </div>
               </div>
             );
           })}
@@ -220,8 +232,13 @@ export function SettingsPage() {
               <option value="sunday">Sunday</option>
             </Select>
           </Field>
-          <Field label="Water cups" hint="Quick-add cup sizes are managed on the Water page.">
-            <div className="flex h-[42px] items-center text-[12px] text-white/40">Open Water → Manage cups to edit presets.</div>
+          <Field label="Water cup sizes" hint="Change the one-tap buttons on the Water page.">
+            <Link
+              to="/water"
+              className="flex h-[42px] items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 text-[12px] text-white/60 transition-colors hover:border-white/[0.14] hover:text-white"
+            >
+              Open the Water page <ArrowUpRight size={13} />
+            </Link>
           </Field>
         </div>
       </Card>
@@ -245,7 +262,7 @@ export function SettingsPage() {
                 <p className="truncate text-[12.5px] font-medium text-white/80">{session.email}</p>
               </div>
               <p className="mt-1 text-[10.5px] text-white/30">
-                {syncedAt ? `Last synced ${new Date(syncedAt).toLocaleString()}` : "Not synced yet on this device."}
+                {syncedAt ? `Last synced ${formatDateTime(syncedAt)}` : "Not synced yet on this device."}
               </p>
               <p className="mt-0.5 text-[10px] text-white/25">
                 {heartbeatAt

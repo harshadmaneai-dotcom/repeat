@@ -135,9 +135,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error("Cloud accounts are not configured in this build.");
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+    const address = email.trim();
+    const { data, error } = await supabase.auth.signUp({ email: address, password });
     if (error) throw new Error(error.message);
-    return { needsConfirmation: !data.session };
+    if (data.session) return { needsConfirmation: false };
+    // A server with email confirmation on returns no session. The account is still
+    // created, so try to sign in at once and skip the confirmation step.
+    const { error: retryError } = await supabase.auth.signInWithPassword({ email: address, password });
+    return { needsConfirmation: Boolean(retryError) };
   }, []);
 
   const signOut = useCallback(async () => {

@@ -20,8 +20,8 @@ export function UpdateBanner() {
 
   return (
     <div className="fixed inset-x-4 bottom-20 z-40 animate-sheet sm:left-auto sm:right-6 sm:w-[340px] lg:bottom-6">
-      <div className="flex items-start gap-3 rounded-2xl border border-[#2ee6b6]/25 bg-[#1d2623]/95 p-3.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl">
-        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2ee6b6]/12 text-[#6df3d2]">
+      <div className="flex items-start gap-3 rounded-2xl border border-[#7a2ff2]/30 bg-[#1e1a2b]/95 p-3.5 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#7a2ff2]/15 text-[#c4a2fb]">
           <RefreshCw size={15} />
         </div>
         <div className="min-w-0 flex-1">

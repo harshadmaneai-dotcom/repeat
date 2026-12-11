@@ -6,7 +6,7 @@ type Size = "sm" | "md" | "lg" | "icon";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-[#2ee6b6] text-[#052a21] hover:bg-[#57eec7] shadow-[0_10px_35px_-18px_rgba(46,230,182,0.9)]",
+    "bg-[#7a2ff2] text-white hover:bg-[#8f4cf7] shadow-[0_10px_35px_-18px_rgba(122,47,242,0.95)]",
   secondary: "bg-white/[0.07] text-foreground border border-white/[0.08] hover:bg-white/[0.11]",
   ghost: "text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
   outline: "border border-white/[0.12] text-foreground hover:bg-white/[0.06]",
@@ -34,7 +34,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       ref={ref}
       type={type}
       className={cn(
-        "inline-flex select-none items-center justify-center font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[#2ee6b6]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#151517]",
+        "inline-flex select-none items-center justify-center font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[#7a2ff2]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#151517]",
         variants[variant],
         sizes[size],
         className
@@ -60,7 +60,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-[#2ee6b6]/60",
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-[#7a2ff2]/70",
         tone === "danger" && "hover:bg-[#f26f4a]/15 hover:text-[#ff9d82]",
         className
       )}

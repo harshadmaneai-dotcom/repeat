@@ -4,6 +4,8 @@ import { addDays, addMonths, format } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { db } from "../lib/db";
 import {
+  formatDate,
+  weekdayShort,
   formatDayHeading,
   formatMonthHeading,
   formatShortDate,
@@ -67,9 +69,12 @@ export function CalendarPage() {
     setView("day");
   };
 
+  const namedDay = relativeDayLabel(anchor);
   const heading =
     view === "day"
-      ? `${relativeDayLabel(anchor)} · ${format(anchorDate, "d MMMM yyyy")}`
+      ? namedDay === "Today" || namedDay === "Yesterday"
+        ? `${namedDay} · ${formatDate(anchor)}`
+        : formatDayHeading(anchor)
       : view === "week"
         ? weekRangeLabel(anchor, weekStartsOn)
         : formatMonthHeading(anchorDate);
@@ -157,19 +162,19 @@ export function CalendarPage() {
                   onClick={() => selectDay(key)}
                   className={cn(
                     "flex min-h-[150px] flex-col rounded-2xl border p-3 text-left transition-colors",
-                    isToday ? "border-[#2ee6b6]/25 bg-[#2ee6b6]/[0.045]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
+                    isToday ? "border-[#7a2ff2]/30 bg-[#7a2ff2]/[0.06]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className={cn("text-[11px] font-medium", isToday ? "text-[#6df3d2]" : "text-white/45")}>
-                      {format(fromDateKey(key), "EEE d")}
+                    <span className={cn("text-[11px] font-medium", isToday ? "text-[#c4a2fb]" : "text-white/45")}>
+                      {weekdayShort(key)} {formatDate(key).slice(0, 5)}
                     </span>
                     <span className="text-[9.5px] text-white/25">{items.length || ""}</span>
                   </div>
                   <div className="mt-2 flex gap-1">
                     {unique.slice(0, 4).map((disciplineId) => {
                       const discipline = disciplinesById.get(disciplineId);
-                      return <span key={disciplineId} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: discipline?.color ?? "#2ee6b6" }} />;
+                      return <span key={disciplineId} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: discipline?.color ?? "#7a2ff2" }} />;
                     })}
                   </div>
                   <div className="mt-2 space-y-1.5">
@@ -213,14 +218,14 @@ export function CalendarPage() {
                     className={cn(
                       "relative flex aspect-square min-h-[44px] flex-col items-center justify-center rounded-xl border text-[11.5px] transition-colors",
                       day.inMonth ? "border-white/[0.05] bg-white/[0.02] text-white/70 hover:border-white/[0.14]" : "border-transparent text-white/15",
-                      day.isToday && "border-[#2ee6b6]/35 bg-[#2ee6b6]/[0.06] text-[#8df6dc]",
-                      anchor === day.key && "ring-1 ring-[#2ee6b6]/50"
+                      day.isToday && "border-[#7a2ff2]/40 bg-[#7a2ff2]/[0.08] text-[#cbb0ff]",
+                      anchor === day.key && "ring-1 ring-[#7a2ff2]/60"
                     )}
                   >
                     <span className={cn(day.isToday && "font-semibold")}>{Number(day.key.slice(-2))}</span>
                     <span className="absolute bottom-1.5 flex items-center gap-0.5">
                       {unique.slice(0, 3).map((disciplineId) => (
-                        <span key={disciplineId} className="h-1 w-1 rounded-full" style={{ backgroundColor: disciplinesById.get(disciplineId)?.color ?? "#2ee6b6" }} />
+                        <span key={disciplineId} className="h-1 w-1 rounded-full" style={{ backgroundColor: disciplinesById.get(disciplineId)?.color ?? "#7a2ff2" }} />
                       ))}
                       {unique.length > 3 ? <span className="text-[7px] text-white/35">+</span> : null}
                     </span>
@@ -231,11 +236,17 @@ export function CalendarPage() {
                 );
               })}
             </div>
+            <p className="mt-3 text-center text-[10.5px] text-white/25">Tap a day to open its timeline.</p>
           </Card>
           <div className="grid grid-cols-3 gap-2">
             <StatTile label="This month" value={monthEntries} note="entries" />
             <StatTile label="Active days" value={monthActiveDays} note={`of ${monthKeys.length}`} />
-            <StatTile label="Selected day" value={format(fromDateKey(anchor), "d MMM")} note={`${grouped.get(anchor)?.length ?? 0} entries`} />
+            <StatTile
+              label="Selected day"
+              value={formatDate(anchor)}
+              valueClassName="text-[15px]"
+              note={`${grouped.get(anchor)?.length ?? 0} entries`}
+            />
           </div>
         </>
       ) : null}

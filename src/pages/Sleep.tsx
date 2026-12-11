@@ -93,7 +93,7 @@ export function SleepPage() {
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.16em] text-white/35">
-              <Moon size={11} /> Last night
+              <Moon size={11} /> Most recent night
             </p>
             <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
               {last ? formatMinutes(last.minutes) : "—"}
@@ -120,7 +120,7 @@ export function SleepPage() {
           {(recentNights.length ? [...recentNights].reverse() : []).map((night) => (
             <div key={`${night.bed}-${night.wake}`} className="group flex flex-1 flex-col items-center gap-1" title={`${formatShortDate(night.date)} · ${formatMinutes(night.minutes)}`}>
               <div
-                className="w-full rounded-t-md bg-gradient-to-t from-[#5b5ce0] to-[#a5a6ff] transition-opacity group-hover:opacity-80"
+                className="w-full max-w-[26px] rounded-t-md bg-gradient-to-t from-[#5b5ce0] to-[#a5a6ff] transition-opacity group-hover:opacity-80"
                 style={{ height: `${Math.max(6, Math.round((night.minutes / peak) * 64))}px` }}
               />
             </div>
@@ -140,39 +140,38 @@ export function SleepPage() {
         <StatTile label="Longest" value={stats.longestMinutes != null ? formatMinutes(stats.longestMinutes) : "—"} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4 sm:p-5">
-          <SectionHeader
-            title="Went to bed"
-            description="Set the time you actually went to bed — last night counts too."
-            action={<Moon size={15} className="text-[#8b8cf7]/80" />}
-          />
-          <div className="mt-3">
-            <WhenField value={bedWhen} onChange={setBedWhen} label="Bedtime" />
-          </div>
-          <div className="mt-3 flex justify-end">
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void log(sleepDiscipline, bedWhen, "Bedtime saved")}>
-              Save bedtime
-            </Button>
-          </div>
-        </Card>
+      <Card className="p-4 sm:p-5">
+        <SectionHeader
+          title="Log a night"
+          description="Save bedtime and wake up here. The duration is the gap between the two."
+        />
 
-        <Card className="p-4 sm:p-5">
-          <SectionHeader
-            title="Woke up"
-            description="Log the moment you got up. Sleep duration pairs the two."
-            action={<Sunrise size={15} className="text-[#f2b544]/80" />}
-          />
-          <div className="mt-3">
-            <WhenField value={wakeWhen} onChange={setWakeWhen} label="Wake time" />
+        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+          <div className="rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+            <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
+              <Moon size={13} className="text-[#8b8cf7]/80" /> Went to bed
+            </p>
+            <WhenField value={bedWhen} onChange={setBedWhen} label="Bedtime" hint="Last night counts too." />
+            <div className="mt-3 flex justify-end">
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void log(sleepDiscipline, bedWhen, "Bedtime saved")}>
+                Save bedtime
+              </Button>
+            </div>
           </div>
-          <div className="mt-3 flex justify-end">
-            <Button size="sm" disabled={busy} onClick={() => void log(wakeDiscipline, wakeWhen, "Wake-up saved")}>
-              Save wake-up
-            </Button>
+
+          <div className="rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+            <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
+              <Sunrise size={13} className="text-[#f2b544]/80" /> Woke up
+            </p>
+            <WhenField value={wakeWhen} onChange={setWakeWhen} label="Wake time" hint="The moment you got up." />
+            <div className="mt-3 flex justify-end">
+              <Button size="sm" disabled={busy} onClick={() => void log(wakeDiscipline, wakeWhen, "Wake-up saved")}>
+                Save wake-up
+              </Button>
+            </div>
           </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       <div aria-live="polite" className={cn("min-h-5 text-center text-[11px]", flash ? "text-[#b9baff]" : "text-transparent")}>
         {flash ?? "."}

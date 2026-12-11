@@ -20,8 +20,9 @@ export function DisciplineCard({
   onOpen: () => void;
   compact?: boolean;
 }) {
+  const isMoment = discipline.tracking === "moment";
   return (
-    <button type="button" onClick={onOpen} className="group block w-full text-left">
+    <button type="button" onClick={onOpen} className="group block h-full w-full text-left">
       <GlowCard
         color={discipline.color}
         className="flex h-full flex-col p-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-active:scale-[0.995] sm:p-5"
@@ -49,8 +50,11 @@ export function DisciplineCard({
           <Progress value={progress.pct} color={discipline.color} height={5} />
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="truncate text-[10.5px] text-white/35">
-              {formatAmount(progress.current, progress.unit)} of {formatAmount(progress.target, progress.unit)}
-              {progress.period === "weekly" ? " this week" : ""}
+              {isMoment
+                ? progress.met
+                  ? "Logged today"
+                  : "Not logged yet"
+                : `${formatAmount(progress.current, progress.unit)} of ${formatAmount(progress.target, progress.unit)}${progress.period === "weekly" ? " this week" : ""}`}
             </span>
             {progress.met ? (
               <Pill tone="success" className="shrink-0">

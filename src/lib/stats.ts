@@ -86,6 +86,8 @@ export function formatAmount(value: number, unit: string): string {
 }
 
 export function targetLabel(target: TargetRevision): string {
+  // One-off moments (wake up, go to bed) read better as a sentence than "1 log / day".
+  if (target.unit === "log") return target.period === "daily" ? "Once a day" : "Once a week";
   return `${formatAmount(target.amount, target.unit)} / ${target.period === "daily" ? "day" : "week"}`;
 }
 

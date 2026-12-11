@@ -43,12 +43,33 @@ export function formatTimeShort(iso: string | Date): string {
   return format(iso instanceof Date ? iso : new Date(iso), "HH:mm");
 }
 
+/** The app shows every date as DD/MM/YYYY. */
+export function formatDate(key: string): string {
+  return format(fromDateKey(key), "dd/MM/yyyy");
+}
+
+/** "11/12/2026 · 5:24 PM" for a moment in time. */
+export function formatDateTime(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${format(date, "dd/MM/yyyy")} · ${format(date, "h:mm a")}`;
+}
+
+/** Short weekday label for a day strip: Mon, Tue, Wed… */
+export function weekdayShort(key: string): string {
+  return format(fromDateKey(key), "EEE");
+}
+
+export function weekdayLong(key: string): string {
+  return format(fromDateKey(key), "EEEE");
+}
+
 export function formatDayHeading(key: string): string {
-  return format(fromDateKey(key), "EEEE, d MMMM");
+  return `${format(fromDateKey(key), "EEEE")}, ${formatDate(key)}`;
 }
 
 export function formatShortDate(key: string): string {
-  return format(fromDateKey(key), "EEE, d MMM");
+  return formatDate(key);
 }
 
 export function formatMonthHeading(date: Date): string {
@@ -70,7 +91,7 @@ export function weekKeys(dateKey: string, weekStartsOn: 0 | 1 = 1): string[] {
 
 export function weekRangeLabel(key: string, weekStartsOn: 0 | 1 = 1): string {
   const keys = weekKeys(key, weekStartsOn);
-  return `${format(fromDateKey(keys[0]!), "d MMM")} – ${format(fromDateKey(keys[6]!), "d MMM")}`;
+  return `${formatDate(keys[0]!)} – ${formatDate(keys[6]!)}`;
 }
 
 export function weekEndKey(key: string, weekStartsOn: 0 | 1 = 1): string {

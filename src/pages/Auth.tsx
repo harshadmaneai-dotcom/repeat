@@ -36,7 +36,7 @@ export function AuthPage() {
       } else {
         const result = await signUp(email, password);
         if (result.needsConfirmation) {
-          setNotice("Email confirmation is still enabled on the server. Turn off Confirm email in Supabase Auth settings to create accounts immediately.");
+          setNotice("Your account is created. Sign in with the same email and password.");
           setMode("signin");
         }
       }
@@ -103,6 +103,7 @@ export function AuthPage() {
             <Field label="Email">
               <Input
                 type="email"
+                autoFocus
                 inputMode="email"
                 autoComplete="email"
                 placeholder="you@example.com"
@@ -120,10 +121,10 @@ export function AuthPage() {
               />
             </Field>
             <ErrorText>{error}</ErrorText>
-            {notice ? <p className="text-[11.5px] leading-5 text-[#6df3d2]">{notice}</p> : null}
+            {notice ? <p className="text-[11.5px] leading-5 text-[#c4a2fb]">{notice}</p> : null}
             <Button type="submit" className="w-full" disabled={busy || !cloudEnabled}>
               {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-              {busy ? "Working…" : mode === "signin" ? "Sign in" : "Create account"}
+              {busy ? (mode === "signin" ? "Signing in…" : "Creating account…") : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
           </form>
 
@@ -131,7 +132,9 @@ export function AuthPage() {
             <button type="button" onClick={() => void forgot()} className="mt-3 w-full text-[11.5px] text-white/35 hover:text-white/60">
               Forgot your password?
             </button>
-          ) : null}
+          ) : (
+            <p className="mt-3 text-center text-[11px] text-white/30">No email confirmation. You go straight in.</p>
+          )}
 
           {!cloudEnabled ? (
             <p className="mt-3 rounded-xl bg-[#f26f4a]/10 px-3 py-2 text-[11px] leading-5 text-[#ff9d82]">
@@ -142,7 +145,7 @@ export function AuthPage() {
 
         <div className="mt-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
           <div className="flex items-start gap-2.5">
-            <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#5df0ca]" />
+            <ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#b98cff]" />
             <p className="text-[11.5px] leading-5 text-white/40">
               Each account keeps its own data. Repeat still writes to this device first, so it works offline and
               syncs when you are back online.

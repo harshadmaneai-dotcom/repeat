@@ -54,9 +54,9 @@ function resolveThemeColor(node: HTMLElement, color: string | undefined) {
 const PLOT_HEIGHT = 256;
 const LEFT = 58;
 const BASELINE = 230;
-const DATE_LABEL = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" });
-const SHORT_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-const END_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+const DATE_LABEL = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+const SHORT_DATE = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit" });
+const END_DATE = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
 const MONTH_LABEL = new Intl.DateTimeFormat("en-US", { month: "short" });
 
 function toKey(date: Date) {

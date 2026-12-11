@@ -3,7 +3,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../lib/db";
 import { createDiscipline, deleteDiscipline, setDisciplineEnabled, updateDiscipline } from "../lib/repo";
-import { targetForDate } from "../lib/stats";
+import { targetForDate, targetLabel } from "../lib/stats";
+import { withoutSleepCompanion } from "../lib/nav";
 import type { Discipline, TargetPeriod, TrackingType } from "../lib/types";
 import { PageHeader, Pill } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
@@ -31,13 +32,13 @@ const TRACKING_HINTS: Record<TrackingType, string> = {
   moment: "Record a time of day, like waking up or going to bed."
 };
 
-const COLORS = ["#2ee6b6", "#f2b544", "#f26f4a", "#4d8df7", "#a78bfa", "#f472b6", "#34d399", "#fb923c"];
+const COLORS = ["#7a2ff2", "#2ee6b6", "#f2b544", "#f26f4a", "#4d8df7", "#a78bfa", "#f472b6", "#34d399", "#fb923c"];
 
 const EMPTY_FORM = {
   name: "",
   description: "",
   icon: "sparkles",
-  color: "#2ee6b6",
+  color: "#7a2ff2",
   tracking: "numeric" as TrackingType,
   unit: "units",
   amount: "1",
@@ -112,7 +113,10 @@ export function DisciplinesPage() {
 
   const toggle = async (discipline: Discipline) => {
     try {
-      await setDisciplineEnabled(discipline.id, !discipline.enabled);
+      const next = !discipline.enabled;
+      await setDisciplineEnabled(discipline.id, next);
+      // Sleep and wake up are one section, so they turn on and off together.
+      if (discipline.id === "sleep") await setDisciplineEnabled("wake", next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update that discipline.");
     }
@@ -137,7 +141,7 @@ export function DisciplinesPage() {
       <PageHeader
         eyebrow="Your systems"
         title="Disciplines"
-        description="One architecture, different tracking methods. Add, edit or disable anything."
+        description="Everything you track lives here. Turn one on or off, or change its target."
         action={
           <Button size="sm" onClick={openCreate}>
             <Plus size={14} /> New discipline
@@ -147,8 +151,8 @@ export function DisciplinesPage() {
 
       <Card className="border-white/[0.06] bg-white/[0.02] p-4">
         <SectionHeader
-          title="Built to grow"
-          description="Water, meals, meditation, reading, exercise, waking up and sleep are editable defaults — not hardcoded rules. Create journaling, learning or anything else with the same record model."
+          title="Start with what you have"
+          description="Water, meals, meditation, reading, exercise and sleep are ready to use. Sleep holds both bedtime and wake up. You can rename them, change their target, or add your own habit."
         />
         <div className="mt-3 flex flex-wrap gap-1.5">
           {Object.entries(TRACKING_LABELS).map(([value, label]) => (
@@ -158,7 +162,7 @@ export function DisciplinesPage() {
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {disciplines.map((discipline) => {
+        {withoutSleepCompanion(disciplines).map((discipline) => {
           const target = targetForDate(discipline, "9999-12-31");
           const count = counts.get(discipline.id) ?? 0;
           const disabled = !discipline.enabled || Boolean(discipline.archivedAt);
@@ -173,7 +177,9 @@ export function DisciplinesPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-medium text-white/90">{discipline.name}</p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-white/35">{discipline.description || "No description"}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-white/35">
+                    {discipline.id === "sleep" ? "Bedtime and wake up, together." : discipline.description || "No description"}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -183,7 +189,7 @@ export function DisciplinesPage() {
                   onClick={() => void toggle(discipline)}
                   className={cn(
                     "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors",
-                    !disabled ? "border-[#2ee6b6]/30 bg-[#2ee6b6]/70" : "border-white/[0.12] bg-white/[0.06]"
+                    !disabled ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/80" : "border-white/[0.12] bg-white/[0.06]"
                   )}
                 >
                   <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all", !disabled ? "left-[1.15rem]" : "left-0.5")} />
@@ -199,7 +205,7 @@ export function DisciplinesPage() {
               <div className="mt-3 rounded-xl border border-white/[0.05] bg-black/10 px-3 py-2">
                 <p className="text-[9.5px] uppercase tracking-[0.1em] text-white/25">Current target</p>
                 <p className="mt-0.5 text-[12px] text-white/70">
-                  {target.amount} {target.unit} / {target.period === "daily" ? "day" : "week"}
+                  {targetLabel(target)}
                   {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
                 </p>
               </div>

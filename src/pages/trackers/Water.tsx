@@ -6,7 +6,7 @@ import { db } from "../../lib/db";
 import { formatDayHeading, fromDateKey, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
 import { addWater, deleteWaterPreset, saveWaterPreset } from "../../lib/repo";
 import { formatAmount, groupByDate, progressForDate, waterStats } from "../../lib/stats";
-import { formatTime } from "../../lib/date";
+import { formatTime, formatTimeShort } from "../../lib/date";
 import type { Activity, WaterPreset } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
@@ -60,6 +60,12 @@ export function WaterPage() {
     }
   };
 
+  /** Browsing to another day also moves the log time there, so adding a glass fills that day. */
+  const goToDay = (key: string) => {
+    setSelected(key);
+    setWhen(`${key}T${formatTimeShort(new Date())}`);
+  };
+
   const addCustom = async () => {
     const amount = Number(custom);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -101,7 +107,7 @@ export function WaterPage() {
         description={`${water.description} Target ${formatAmount(progress.target, "ml")} a day.`}
         action={
           <Button variant="secondary" size="sm" onClick={() => setPresetsOpen(true)}>
-            <Pencil size={13} /> Cups
+            <Pencil size={13} /> Cup sizes
           </Button>
         }
       />
@@ -110,7 +116,7 @@ export function WaterPage() {
         <div className="relative z-10">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1">
-              <IconButton label="Previous day" onClick={() => setSelected(toDateKey(addDays(fromDateKey(selected), -1)))}>
+              <IconButton label="Previous day" onClick={() => goToDay(toDateKey(addDays(fromDateKey(selected), -1)))}>
                 <ChevronLeft size={16} />
               </IconButton>
               <div className="text-center">
@@ -120,14 +126,14 @@ export function WaterPage() {
               <IconButton
                 label="Next day"
                 disabled={selected === todayKey()}
-                onClick={() => setSelected(toDateKey(addDays(fromDateKey(selected), 1)))}
+                onClick={() => goToDay(toDateKey(addDays(fromDateKey(selected), 1)))}
                 className="disabled:opacity-20"
               >
                 <ChevronRight size={16} />
               </IconButton>
             </div>
             {selected !== todayKey() ? (
-              <Button variant="ghost" size="sm" onClick={() => setSelected(todayKey())}>
+              <Button variant="ghost" size="sm" onClick={() => goToDay(todayKey())}>
                 Today
               </Button>
             ) : null}
@@ -135,7 +141,9 @@ export function WaterPage() {
 
           <div className="mt-4 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">Water today</p>
+              <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">
+                {selected === todayKey() ? "Water today" : "Water that day"}
+              </p>
               <p className="mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em] text-white">
                 {formatAmount(progress.current, "ml")}
               </p>
@@ -167,7 +175,16 @@ export function WaterPage() {
             action={<Pill>{presets.length} cups</Pill>}
           />
           <div className="mt-3">
-            <WhenField value={when} onChange={setWhen} label="Drank at" />
+            <WhenField
+              value={when}
+              onChange={setWhen}
+              label="Drank at"
+              hint={
+                selected === todayKey()
+                  ? undefined
+                  : `Adding to ${relativeDayLabel(selected)}. Pick the time you drank it.`
+              }
+            />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {presets.map((preset) => (
@@ -201,7 +218,7 @@ export function WaterPage() {
             </Button>
           </div>
 
-          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#6df3d2]" : "text-transparent")}>
+          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>
             {flash ?? "."}
           </div>
           <ErrorText>{error}</ErrorText>

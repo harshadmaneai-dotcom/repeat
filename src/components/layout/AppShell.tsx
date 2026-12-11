@@ -1,9 +1,10 @@
+import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { BarChart3, CalendarDays, Layers, Settings, Sun } from "lucide-react";
 import { db } from "../../lib/db";
 import { cn } from "../../lib/utils";
-import { disciplinePath } from "../../lib/nav";
+import { disciplinePath, withoutSleepCompanion } from "../../lib/nav";
 import { DisciplineIcon } from "../ui/discipline-icon";
 import { UpdateBanner } from "./UpdateBanner";
 
@@ -41,7 +42,14 @@ export function AppShell() {
     [],
     []
   );
-  const enabled = disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+  const enabled = withoutSleepCompanion(
+    disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt)
+  );
+
+  // A new screen starts at the top, never halfway down the last one.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   return (
     <div className="min-h-dvh">
@@ -126,7 +134,9 @@ export function AppShell() {
       </aside>
 
       <main className="mx-auto w-full max-w-5xl px-4 pb-safe pt-5 sm:px-6 lg:max-w-6xl lg:pl-[280px] lg:pr-8 lg:pt-10">
-        <Outlet />
+        <div key={location.pathname} className="animate-page">
+          <Outlet />
+        </div>
       </main>
 
       <nav
@@ -141,12 +151,19 @@ export function AppShell() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors",
-                  isActive ? "text-[#5df0ca]" : "text-white/35 hover:text-white/60"
+                  "flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors active:scale-95",
+                  isActive ? "text-[#b98cff]" : "text-white/35 hover:text-white/60"
                 )
               }
             >
-              <item.icon size={20} strokeWidth={1.7} />
+              <item.icon
+                size={20}
+                strokeWidth={1.7}
+                className={cn(
+                  "transition-transform",
+                  (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)) && "-translate-y-0.5"
+                )}
+              />
               {item.label}
             </NavLink>
           ))}

@@ -72,18 +72,24 @@ export function StatTile({
   value,
   note,
   color,
-  className
+  className,
+  valueClassName
 }: {
   label: string;
   value: React.ReactNode;
   note?: string;
   color?: string;
   className?: string;
+  valueClassName?: string;
 }) {
   return (
     <div className={cn("min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-3", className)}>
       <p className="text-[10.5px] uppercase tracking-[0.14em] text-white/35">{label}</p>
-      <p className="mt-1.5 truncate text-[20px] font-semibold leading-7 tracking-tight text-white" style={color ? { color } : undefined} title={typeof value === "string" ? value : undefined}>
+      <p
+        className={cn("mt-1.5 truncate text-[20px] font-semibold leading-7 tracking-tight text-white", valueClassName)}
+        style={color ? { color } : undefined}
+        title={typeof value === "string" ? value : undefined}
+      >
         {value}
       </p>
       {note ? <p className="mt-0.5 truncate text-[11px] text-white/35">{note}</p> : null}
@@ -124,13 +130,13 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="flex items-end justify-between gap-4 pb-1">
+    <header className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div className="min-w-0">
         {eyebrow ? <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-white/35">{eyebrow}</p> : null}
         <h1 className="mt-1 text-[26px] font-semibold leading-8 tracking-[-0.02em] text-white sm:text-[30px]">{title}</h1>
-        {description ? <p className="mt-1 text-[13px] leading-5 text-white/45">{description}</p> : null}
+        {description ? <p className="mt-1 max-w-[42rem] text-[13px] leading-5 text-white/45">{description}</p> : null}
       </div>
-      {action ? <div className="shrink-0 pb-1">{action}</div> : null}
+      {action ? <div className="shrink-0 sm:pb-1">{action}</div> : null}
     </header>
   );
 }

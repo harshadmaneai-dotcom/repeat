@@ -48,7 +48,7 @@ describe("local date keys", () => {
   });
 
   it("labels week ranges and durations", () => {
-    expect(weekRangeLabel("2026-01-07", 1)).toContain("5 Jan");
+    expect(weekRangeLabel("2026-01-07", 1)).toBe("05/01/2026 – 11/01/2026");
     expect(formatMinutes(90)).toBe("1 hr 30 min");
     expect(formatMinutes(45)).toBe("45 min");
   });
