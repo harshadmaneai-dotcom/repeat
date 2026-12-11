@@ -107,6 +107,23 @@ const write = async (path, buffer) => {
   console.log(`wrote ${path.slice(root.length + 1)}`);
 };
 
+/**
+ * Guard against a blank tile: the mark must cover a good part of every icon. A
+ * silent failure here used to ship an empty dark square as the app icon.
+ */
+async function assertMark(path) {
+  const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true });
+  let markPixels = 0;
+  for (let i = 0; i < data.length; i += info.channels) {
+    if (data[i + 3] < 8) continue;
+    const diff = Math.abs(data[i] - 21) + Math.abs(data[i + 1] - 21) + Math.abs(data[i + 2] - 23);
+    if (diff > 6) markPixels += 1;
+  }
+  const share = markPixels / (info.width * info.height);
+  if (share < 0.1) throw new Error(`${path.slice(root.length + 1)} has no visible mark (${(share * 100).toFixed(1)}%)`);
+  console.log(`ok ${path.slice(root.length + 1)} (${(share * 100).toFixed(0)}% mark)`);
+}
+
 /* ---------- PWA + browser ---------- */
 await write(resolve(pwaDir, "icon-512.png"), await tile(512));
 await write(resolve(pwaDir, "icon-192.png"), await tile(192));
@@ -146,4 +163,23 @@ for (const [density, legacy, adaptive] of densities) {
 await write(resolve(electronDir, "icon.png"), await tile(512));
 const installerFrames = [];
 for (const size of [16, 32, 48, 64, 128, 256]) installerFrames.push({ size, data: await tile(size, 0.82) });
-await write(resolve(electronDir, "icon.ico"), ico(installerFrames));
+const installerIco = ico(installerFrames);
+await write(resolve(electronDir, "icon.ico"), installerIco);
+/* NSIS reads these two by default; without them the setup .exe shows no logo. */
+await write(resolve(electronDir, "installerIcon.ico"), installerIco);
+await write(resolve(electronDir, "installerHeaderIcon.ico"), installerIco);
+
+/* ---------- Verify every shipped icon carries the mark ---------- */
+for (const path of [
+  resolve(pwaDir, "icon-512.png"),
+  resolve(pwaDir, "icon-192.png"),
+  resolve(pwaDir, "apple-touch-icon.png"),
+  resolve(pwaDir, "icon-maskable-512.png"),
+  resolve(pwaDir, "favicon-32.png"),
+  resolve(landingDir, "app-icon.png"),
+  resolve(landingDir, "favicon-32.png"),
+  resolve(androidRes, "mipmap-xxxhdpi/ic_launcher.png"),
+  resolve(androidRes, "mipmap-xxxhdpi/ic_launcher_round.png"),
+  resolve(androidRes, "mipmap-xxxhdpi/ic_launcher_foreground.png"),
+  resolve(electronDir, "icon.png")
+]) await assertMark(path);

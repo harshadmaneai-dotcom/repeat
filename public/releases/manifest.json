@@ -2,10 +2,11 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.4",
+    "version": "1.0.5",
     "releasedAt": "2026-12-11",
     "minVersion": "1.0.0",
     "notes": [
+      "The ribbon logo now shows as the browser favicon, the home screen icon on Android and the Windows app and installer icon.",
       "New ribbon logo and a violet theme across the app.",
       "A date and time picker on every log control, so you can log something when it actually happened.",
       "Dates now read as DD/MM/YYYY everywhere.",
@@ -15,13 +16,14 @@
   },
   "platforms": {
     "android": {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "releasedAt": "2026-12-11",
-      "versionCode": 5,
-      "url": "https://tryrepeat.vercel.app/downloads/repeat-1.0.4.apk",
-      "sha256": "023bbe5feb983737fdf699cd1f58ce32c92df2598117fce048d5bf6ebb3e22e0",
-      "size": 4009323,
+      "versionCode": 6,
+      "url": "https://tryrepeat.vercel.app/downloads/repeat-1.0.5.apk",
+      "sha256": "433b11923de59496318ee696df0abf70ff56fdc6bf44604b1b21e8685f071dc8",
+      "size": 4097085,
       "notes": [
+        "Launcher icon fixed: the ribbon logo shows on the home screen and in the app list.",
         "New launcher icon from the ribbon logo.",
         "Violet accents across every screen.",
         "Backdated logging with the date and time picker.",
@@ -30,12 +32,13 @@
       ]
     },
     "desktop": {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "releasedAt": "2026-12-11",
-      "url": "https://tryrepeat.vercel.app/downloads/Repeat-Setup-1.0.4.exe",
-      "sha256": "9680cfec25da2854c0302b1253260bac09a79b987061492d5cc6f3f925601a2c",
-      "size": 101669514,
+      "url": "https://tryrepeat.vercel.app/downloads/Repeat-Setup-1.0.5.exe",
+      "sha256": "aadc0642bb0bd6b24e960ed18a9042e742db7e40e0683b0f13154215158aa6a6",
+      "size": 101871077,
       "notes": [
+        "Setup and app icon fixed: the ribbon logo shows on the installer, the Start menu shortcut and the taskbar.",
         "New window and installer icon from the ribbon logo.",
         "Violet accents across every screen.",
         "Backdated logging with the date and time picker.",
@@ -45,10 +48,10 @@
       ]
     },
     "web": {
-      "version": "1.0.4",
+      "version": "1.0.5",
       "releasedAt": "2026-12-11",
       "notes": [
-        "New ribbon logo and violet theme. Installable PWA with local-first offline support."
+        "Favicon and installed-app icon fixed so the ribbon logo shows in the browser tab and on the home screen."
       ]
     }
   }
