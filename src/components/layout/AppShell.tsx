@@ -94,7 +94,7 @@ export function AppShell() {
         </nav>
 
         <div className="mt-7 flex-1 overflow-y-auto">
-          <p className="px-3 text-[10px] font-medium uppercase tracking-[0.18em] text-white/25">Disciplines</p>
+          <p className="px-3 text-[11px] font-medium text-white/35">Disciplines</p>
           <div className="mt-2 space-y-0.5">
             {enabled.map((discipline) => (
               <NavLink
@@ -160,11 +160,21 @@ export function AppShell() {
                 size={20}
                 strokeWidth={1.7}
                 className={cn(
-                  "transition-transform",
+                  "transition-transform duration-300 ease-[var(--ease-soft)]",
                   (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)) && "-translate-y-0.5"
                 )}
               />
               {item.label}
+              {/* A small dot marks the open tab. It fades in, so the bar stays calm. */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "h-1 w-1 rounded-full bg-current transition-opacity duration-300",
+                  (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to))
+                    ? "animate-dot opacity-100"
+                    : "opacity-0"
+                )}
+              />
             </NavLink>
           ))}
         </div>

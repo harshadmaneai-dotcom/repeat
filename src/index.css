@@ -63,28 +63,28 @@
     #151517;
 }
 
+/* One calm gradient light. Enough to mark the card as important, not enough to shout. */
 .glow-card {
   position: relative;
   overflow: hidden;
   border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.06);
   background:
-    radial-gradient(125% 120% at 84% -12%, color-mix(in srgb, var(--glow, #7a2ff2) 34%, transparent) 0%, color-mix(in srgb, var(--glow, #7a2ff2) 13%, transparent) 32%, transparent 58%),
-    linear-gradient(180deg, #1e1e22 0%, #19191c 100%);
-  box-shadow: 0 28px 60px -40px rgba(0, 0, 0, 0.95);
+    radial-gradient(120% 100% at 88% -18%, color-mix(in srgb, var(--glow, #7a2ff2) 15%, transparent) 0%, color-mix(in srgb, var(--glow, #7a2ff2) 5%, transparent) 34%, transparent 62%),
+    linear-gradient(180deg, #1c1c20 0%, #19191c 100%);
 }
 .glow-card::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 28%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 26%);
 }
 
 .surface {
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: #1b1b1e;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #19191c;
 }
 
 .field {
@@ -117,14 +117,30 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
 @media (min-width: 1024px) { .pb-safe { padding-bottom: 2.5rem; } }
 
-@keyframes sheet-in { from { opacity: 0; transform: translateY(18px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.animate-sheet { animation: sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+:root {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Sheets rise the last few pixels into place. Slow enough to read as weight, not as a bounce. */
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px) scale(0.995); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.animate-sheet { animation: sheet-in 300ms var(--ease-soft); }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.animate-fade { animation: fade-in 180ms ease-out; }
+.animate-fade { animation: fade-in 220ms var(--ease-soft); }
 
 /* Page change: a short rise so the new screen feels like it arrived. */
-@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-.animate-page { animation: page-in 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.animate-page { animation: page-in 320ms var(--ease-soft); }
+
+/* Bars grow from their base, one after another. */
+@keyframes bar-grow { from { opacity: 0; transform: scaleY(0.12); } to { opacity: 1; transform: scaleY(1); } }
+.animate-bar-grow { transform-origin: bottom; animation: bar-grow 560ms var(--ease-soft) both; }
+
+/* The active tab dot. */
+@keyframes dot-in { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+.animate-dot { animation: dot-in 260ms var(--ease-soft) both; }
+
+/* Progress fills settle into place instead of snapping. */
+.progress-fill { transition: width 520ms var(--ease-soft), background-color 320ms var(--ease-soft); }
 
 /* List items arriving one after another. Set animation-delay inline. */
 @keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
@@ -142,6 +158,8 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
   .animate-page,
   .animate-rise,
   .animate-pop,
+  .animate-dot,
+  .animate-bar-grow,
   .animate-soft-pulse { animation: none; }
   *, *::before, *::after { transition-duration: 1ms !important; }
 }

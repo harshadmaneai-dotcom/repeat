@@ -43,16 +43,26 @@ export function formatTimeShort(iso: string | Date): string {
   return format(iso instanceof Date ? iso : new Date(iso), "HH:mm");
 }
 
-/** The app shows every date as DD/MM/YYYY. */
+/** The app shows every date as DD MMM YYYY, for example "11 Dec 2026". */
 export function formatDate(key: string): string {
-  return format(fromDateKey(key), "dd/MM/yyyy");
+  return format(fromDateKey(key), "d MMM yyyy");
 }
 
-/** "11/12/2026 · 5:24 PM" for a moment in time. */
+/** "11 Dec 2026 · 5:24 PM" for a moment in time. */
 export function formatDateTime(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return `${format(date, "dd/MM/yyyy")} · ${format(date, "h:mm a")}`;
+  return `${format(date, "d MMM yyyy")} · ${format(date, "h:mm a")}`;
+}
+
+/** "11 Dec" — day and month only, for chips and week columns. */
+export function formatDayMonth(key: string): string {
+  return format(fromDateKey(key), "d MMM");
+}
+
+/** "Thu 11" — short weekday and day number. */
+export function formatWeekdayDay(key: string): string {
+  return format(fromDateKey(key), "EEE d");
 }
 
 /** Short weekday label for a day strip: Mon, Tue, Wed… */

@@ -2,47 +2,47 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.6",
-    "releasedAt": "2026-12-11",
+    "version": "1.0.10",
+    "releasedAt": "2026-12-12",
     "minVersion": "1.0.0",
     "notes": [
-      "The app is now called Kivo. The logo is unchanged.",
-      "Windows installer and Android package use the Kivo name.",
-      "Your existing history is kept. Updates install over the old app.",
-      "Updates keep your existing history."
+      "The cloud backend now checks itself every day, so sync is ready when you open Kivo.",
+      "Small fixes to the date and time fields.",
+      "Your existing history is kept. Updates install over the old app."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.6",
-      "releasedAt": "2026-12-11",
-      "versionCode": 7,
-      "url": "https://tryrepeat.vercel.app/downloads/kivo-1.0.6.apk",
-      "sha256": "58ab80ebbe96340fef529fbcb64ec70534be58a011d5620ebca963bb626a8c74",
-      "size": 4096724,
+      "version": "1.0.10",
+      "releasedAt": "2026-12-12",
+      "versionCode": 11,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.10.apk",
+      "sha256": "76b1c8e2d127de5a2a9356bc3c07a979f7f08967d8ec5996a08c76fb1f650496",
+      "size": 4097854,
       "notes": [
-        "The app is now called Kivo in the app list and on the home screen.",
-        "Logo unchanged.",
+        "Cloud sync is ready when you open the app.",
+        "Small fixes to the date and time fields.",
         "Your existing data is kept."
       ]
     },
     "desktop": {
-      "version": "1.0.6",
-      "releasedAt": "2026-12-11",
-      "url": "https://tryrepeat.vercel.app/downloads/Kivo-Setup-1.0.6.exe",
-      "sha256": "a4adf348ecfdb226ab0638090aa3e8ad892b87c11d1ccf58f79c59b33e173025",
-      "size": 101870972,
+      "version": "1.0.10",
+      "releasedAt": "2026-12-12",
+      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.10.exe",
+      "sha256": "fa548ab949b4c360c60616877a8c270572fc81e6d729264851671883316addc8",
+      "size": 101871708,
       "notes": [
-        "The app is now called Kivo in the window title, the Start menu and the installer.",
-        "Logo unchanged.",
+        "The app reads its release feed online, so updates arrive without a manual download.",
+        "Small fixes to the date and time fields.",
         "Your existing data is kept."
       ]
     },
     "web": {
-      "version": "1.0.6",
-      "releasedAt": "2026-12-11",
+      "version": "1.0.10",
+      "releasedAt": "2026-12-12",
       "notes": [
-        "The app is now called Kivo in the browser tab and on the home screen."
+        "Cloud sync is ready when you open the app.",
+        "Small fixes to the date and time fields."
       ]
     }
   }

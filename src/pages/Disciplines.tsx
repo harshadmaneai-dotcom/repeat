@@ -156,7 +156,7 @@ export function DisciplinesPage() {
         />
         <div className="mt-3 flex flex-wrap gap-1.5">
           {Object.entries(TRACKING_LABELS).map(([value, label]) => (
-            <Pill key={value}>{label}</Pill>
+            <Pill key={value} className="border-transparent bg-white/[0.04] text-white/45">{label}</Pill>
           ))}
         </div>
       </Card>
@@ -188,27 +188,31 @@ export function DisciplinesPage() {
                   aria-label={`${disabled ? "Enable" : "Disable"} ${discipline.name}`}
                   onClick={() => void toggle(discipline)}
                   className={cn(
-                    "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors",
+                    "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors duration-200 ease-[var(--ease-soft)]",
                     !disabled ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/80" : "border-white/[0.12] bg-white/[0.06]"
                   )}
                 >
-                  <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all", !disabled ? "left-[1.15rem]" : "left-0.5")} />
+                  <span
+                    className={cn(
+                      "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-[left] duration-200 ease-[var(--ease-soft)]",
+                      !disabled ? "left-[1.15rem]" : "left-0.5"
+                    )}
+                  />
                 </button>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <Pill tone="accent">{TRACKING_LABELS[discipline.tracking]}</Pill>
+              {/* Metadata stays grey. Colour is kept for state, not for tags. */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <Pill>{TRACKING_LABELS[discipline.tracking]}</Pill>
                 <Pill>{discipline.kind === "builtin" ? "Built-in" : "Custom"}</Pill>
                 <Pill>{count} {count === 1 ? "entry" : "entries"}</Pill>
               </div>
 
-              <div className="mt-3 rounded-xl border border-white/[0.05] bg-black/10 px-3 py-2">
-                <p className="text-[9.5px] uppercase tracking-[0.1em] text-white/25">Current target</p>
-                <p className="mt-0.5 text-[12px] text-white/70">
-                  {targetLabel(target)}
-                  {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
-                </p>
-              </div>
+              <p className="mt-3 text-[11.5px] text-white/45">
+                <span className="text-white/30">Target · </span>
+                {targetLabel(target)}
+                {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
+              </p>
 
               <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                 <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>

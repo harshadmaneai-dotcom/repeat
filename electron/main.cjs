@@ -8,7 +8,9 @@ const http = require("node:http");
 const { spawn } = require("node:child_process");
 
 const DEV_URL = process.env.REPEAT_DEV_URL;
-const MANIFEST_URL = process.env.REPEAT_UPDATE_MANIFEST_URL || "";
+// Packaged builds read the hosted feed, the same one the Android app uses.
+const MANIFEST_URL =
+  process.env.REPEAT_UPDATE_MANIFEST_URL || "https://kivo-daily.vercel.app/app/releases/manifest.json";
 let mainWindow = null;
 
 function createWindow() {
@@ -122,7 +124,9 @@ ipcMain.handle("repeat:install", async (_event, payload) => {
     await fsp.writeFile(target, buffer);
     const child = spawn(target, [], { detached: true, stdio: "ignore", windowsHide: false });
     child.unref();
-    setTimeout(() => app.quit(), 600);
+    // Give the installer a moment to start before this window closes, so it never
+    // has to fight a running copy of Kivo.
+    setTimeout(() => app.quit(), 1500);
     return { ok: true, message: "Installer started. Kivo will close and your data will be kept." };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The update could not be installed." };

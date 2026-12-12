@@ -100,11 +100,6 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
       <SectionHeader
         title="Quick log"
         description="Log it now, or pick the day and time it really happened."
-        action={
-          <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[10px] text-white/45">
-            {describeDateTimeInput(when)}
-          </span>
-        }
       />
 
       <div className="mt-3">
@@ -128,7 +123,7 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
 
       {water ? (
         <div className="mt-4">
-          <p className="mb-2 flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-white/30">
+          <p className="mb-2 flex items-center gap-1.5 text-[11px] text-white/40">
             <Droplets size={11} /> Water
           </p>
           <div className="grid grid-cols-3 gap-2">
@@ -150,7 +145,7 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
 
       {meals ? (
         <div className="mt-4">
-          <p className="mb-2 flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-white/30">
+          <p className="mb-2 flex items-center gap-1.5 text-[11px] text-white/40">
             <Utensils size={11} /> Meals
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -171,7 +166,7 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
 
       {wake || sleep ? (
         <div className="mt-4">
-          <p className="mb-2 flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.14em] text-white/30">
+          <p className="mb-2 flex items-center gap-1.5 text-[11px] text-white/40">
             <Sunrise size={11} /> Sleep rhythm
           </p>
           <div className="grid grid-cols-2 gap-2">

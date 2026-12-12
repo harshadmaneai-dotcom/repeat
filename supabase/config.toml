@@ -1,0 +1,8 @@
+project_id = "fehlzryyfnetvnniarjy"
+
+# The scheduled keep-alive job calls this function with the project's
+# publishable (anon) key, which is already public in the web app bundle.
+# The gateway still verifies it, so the function is not open to the world.
+[functions.keep-alive]
+verify_jwt = true
+enabled = true

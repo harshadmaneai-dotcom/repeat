@@ -61,7 +61,7 @@ export function TodayPage() {
       <GlowCard color="#7a2ff2" className="p-5">
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <p className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.16em] text-white/40">
+            <p className="flex items-center gap-1.5 text-[11px] text-white/45">
               <Flame size={11} className="text-[#b98cff]" /> Current streak
             </p>
             <p className="mt-1.5 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
@@ -74,18 +74,22 @@ export function TodayPage() {
 
           <div className="min-w-[190px] flex-1">
             <div className="flex items-end justify-between gap-1.5">
-              {last7.map((key) => {
+              {last7.map((key, index) => {
                 const count = (grouped.get(key) ?? []).length;
                 const isToday = key === today;
                 return (
                   <div key={key} className="flex flex-1 flex-col items-center gap-1.5">
                     <div
                       className={cn(
-                        "w-full rounded-full transition-colors",
+                        "w-full rounded-full transition-colors animate-bar-grow",
                         count > 0 ? "bg-[#7a2ff2]" : "bg-white/[0.08]",
                         isToday && "ring-2 ring-[#7a2ff2]/30 ring-offset-2 ring-offset-[#1b1b1e]"
                       )}
-                      style={{ height: `${Math.min(34, 10 + count * 5)}px`, opacity: count > 0 ? 1 : 0.7 }}
+                      style={{
+                        height: `${Math.min(34, 10 + count * 5)}px`,
+                        opacity: count > 0 ? 1 : 0.7,
+                        animationDelay: `${index * 45}ms`
+                      }}
                       title={`${formatShortDate(key)} · ${count} ${count === 1 ? "entry" : "entries"}`}
                     />
                     <span className={cn("text-[9px]", isToday ? "text-white/70" : "text-white/30")}>

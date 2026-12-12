@@ -259,7 +259,7 @@ export function MeditationPage() {
         />
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
-            <p className="mb-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/30">Today · {formatShortDate(today)}</p>
+            <p className="mb-1 text-[10.5px] font-medium text-white/40">Today · {formatShortDate(today)}</p>
             <DayTimeline
               activities={grouped.get(today) ?? []}
               disciplinesById={disciplinesById}
@@ -271,7 +271,7 @@ export function MeditationPage() {
           <div className="max-h-[22rem] space-y-4 overflow-y-auto pr-1">
             {historyDays.length ? historyDays.map((key) => (
               <div key={key}>
-                <p className="mb-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/30">{relativeDayLabel(key)}</p>
+                <p className="mb-1 text-[10.5px] font-medium text-white/40">{relativeDayLabel(key)}</p>
                 <DayTimeline
                   activities={grouped.get(key) ?? []}
                   disciplinesById={disciplinesById}

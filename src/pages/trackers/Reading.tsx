@@ -184,7 +184,7 @@ export function ReadingPage() {
       <GlowCard color={reading.color} className="p-5">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">Read today</p>
+            <p className="text-[11px] text-white/45">Read today</p>
             <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
               {formatAmount(progress.current, "pages")}<span className="text-[14px] font-normal text-white/35"> of {formatAmount(progress.target, "pages")}</span>
             </p>
@@ -275,7 +275,7 @@ export function ReadingPage() {
           {readingDays.length ? readingDays.map((key) => (
             <div key={key}>
               <div className="mb-1 flex items-center justify-between">
-                <p className="text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/30">{relativeDayLabel(key)}</p>
+                <p className="text-[10.5px] font-medium text-white/40">{relativeDayLabel(key)}</p>
                 <p className="text-[10px] text-white/25">{formatShortDate(key)}</p>
               </div>
               <DayTimeline

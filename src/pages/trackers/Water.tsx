@@ -141,7 +141,7 @@ export function WaterPage() {
 
           <div className="mt-4 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">
+              <p className="text-[11px] text-white/45">
                 {selected === todayKey() ? "Water today" : "Water that day"}
               </p>
               <p className="mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em] text-white">

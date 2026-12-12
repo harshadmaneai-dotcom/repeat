@@ -81,7 +81,7 @@ export function MealsPage() {
       <GlowCard color={meals.color} className="p-5">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">Logged today</p>
+            <p className="text-[11px] text-white/45">Logged today</p>
             <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
               {todayEntries.length}<span className="text-[14px] font-normal text-white/35"> of {target.amount} meals</span>
             </p>
@@ -162,7 +162,7 @@ export function MealsPage() {
             {historyDays.length ? historyDays.map((key) => (
               <div key={key}>
                 <div className="mb-1 flex items-center justify-between">
-                  <p className="text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/30">{relativeDayLabel(key)}</p>
+                  <p className="text-[10.5px] font-medium text-white/40">{relativeDayLabel(key)}</p>
                   <p className="text-[10px] text-white/25">{(grouped.get(key) ?? []).length} meals</p>
                 </div>
                 <DayTimeline

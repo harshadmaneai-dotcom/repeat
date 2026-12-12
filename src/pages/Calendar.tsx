@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { db } from "../lib/db";
 import {
   formatDate,
+  formatDayMonth,
   weekdayShort,
   formatDayHeading,
   formatMonthHeading,
@@ -167,7 +168,7 @@ export function CalendarPage() {
                 >
                   <div className="flex items-center justify-between">
                     <span className={cn("text-[11px] font-medium", isToday ? "text-[#c4a2fb]" : "text-white/45")}>
-                      {weekdayShort(key)} {formatDate(key).slice(0, 5)}
+                      {weekdayShort(key)} {formatDayMonth(key)}
                     </span>
                     <span className="text-[9.5px] text-white/25">{items.length || ""}</span>
                   </div>

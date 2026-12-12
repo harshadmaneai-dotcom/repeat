@@ -22,7 +22,7 @@ export function Progress({
       aria-valuenow={Math.round(pct)}
     >
       <div
-        className="h-full rounded-full transition-[width] duration-500 ease-out"
+        className="progress-fill h-full rounded-full"
         style={{ width: `${pct}%`, backgroundColor: color, boxShadow: `0 0 14px -2px ${color}66` }}
       />
     </div>

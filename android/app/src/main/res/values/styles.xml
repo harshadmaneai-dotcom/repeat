@@ -13,6 +13,10 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Same colour as the app shell, so the status bar strip never looks off. -->
+        <item name="android:windowBackground">#151517</item>
+        <item name="android:statusBarColor">#151517</item>
+        <item name="android:navigationBarColor">#151517</item>
     </style>
 
 

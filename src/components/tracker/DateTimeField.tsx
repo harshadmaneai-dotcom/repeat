@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays, addMonths } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import { formatDate, formatDateTime, formatMonthHeading, monthGrid, toDateKey, todayKey } from "../../lib/date";
+import { formatDate, formatDateTime, formatDayMonth, formatMonthHeading, lastNDays, monthGrid, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { cn } from "../../lib/utils";
@@ -27,7 +27,8 @@ function toValue(parts: { dateKey: string; hour: number; minute: number }): stri
 
 /**
  * A day and a time in one control. The native browser field follows the device
- * locale, so this picker keeps the DD/MM/YYYY format every time.
+ * locale, so this picker keeps the "11 Dec 2026" format every time.
+ * The day chips below backdate an entry in one tap.
  */
 export function DateTimeField({
   value,
@@ -93,6 +94,24 @@ export function DateTimeField({
     setOpen(false);
   };
 
+  // One tap backdates the entry and keeps the time you already chose.
+  const recentDays = useMemo(() => lastNDays(6).reverse(), []);
+  const chipLabel = (key: string) => {
+    const relative = relativeDayLabel(key);
+    return relative === "Today" || relative === "Yesterday" ? relative : formatDayMonth(key);
+  };
+  const activeDay = parseValue(value).dateKey;
+  const pickDay = (dateKey: string) => {
+    const parts = parseValue(value);
+    const current = new Date();
+    let { hour, minute } = parts;
+    if (dateKey === today && (hour > current.getHours() || (hour === current.getHours() && minute > current.getMinutes()))) {
+      hour = current.getHours();
+      minute = current.getMinutes();
+    }
+    onChange(`${dateKey}T${pad(hour)}:${pad(minute)}`);
+  };
+
   const label12 = draft.hour % 12 === 0 ? 12 : draft.hour % 12;
   const meridiem = draft.hour < 12 ? "AM" : "PM";
 
@@ -110,6 +129,35 @@ export function DateTimeField({
         </span>
         <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-white/45">Change</span>
       </button>
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {recentDays.map((key) => {
+          const active = key === activeDay;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => pickDay(key)}
+              aria-pressed={active}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                active
+                  ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/15 font-medium text-white"
+                  : "border-white/[0.08] bg-white/[0.03] text-white/55 hover:border-[#7a2ff2]/40 hover:text-white"
+              )}
+            >
+              {chipLabel(key)}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={openPicker}
+          className="rounded-full border border-dashed border-white/[0.12] px-2.5 py-1 text-[11px] text-white/40 transition-colors hover:border-[#7a2ff2]/40 hover:text-white/80"
+        >
+          Older day…
+        </button>
+      </div>
 
       <Sheet
         open={open}
@@ -204,53 +252,58 @@ export function DateTimeField({
         </div>
 
         <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-          <p className="text-[10.5px] uppercase tracking-[0.12em] text-white/30">Time</p>
-          <div className="mt-2 flex items-center justify-center gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-1.5 py-1">
+          <p className="text-[11px] text-white/35">Time</p>
+
+          {/* Value row. The two steppers stay inside the card on a narrow phone. */}
+          <div className="mt-2 flex items-center justify-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-1 py-1">
               <button
                 type="button"
                 aria-label="Earlier hour"
                 onClick={() => setHour(draft.hour - 1)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
+                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
               >
                 <Minus size={13} />
               </button>
-              <span className="w-8 text-center text-[16px] font-semibold tabular-nums text-white">{label12}</span>
+              <span className="min-w-6 text-center text-[17px] font-semibold tabular-nums text-white">{label12}</span>
               <button
                 type="button"
                 aria-label="Later hour"
                 onClick={() => setHour(draft.hour + 1)}
                 disabled={isFutureTime(draft.hour + 1, draft.minute)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
+                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
               >
                 <Plus size={13} />
               </button>
             </div>
 
-            <span className="text-[16px] text-white/30">:</span>
+            <span className="shrink-0 text-[17px] text-white/30">:</span>
 
-            <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-1.5 py-1">
+            <div className="flex min-w-0 items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-1 py-1">
               <button
                 type="button"
                 aria-label="Earlier minute"
-                onClick={() => setMinute(draft.minute - 5)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
+                onClick={() => setMinute(draft.minute - 1)}
+                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
               >
                 <Minus size={13} />
               </button>
-              <span className="w-8 text-center text-[16px] font-semibold tabular-nums text-white">{pad(draft.minute)}</span>
+              <span className="min-w-6 text-center text-[17px] font-semibold tabular-nums text-white">{pad(draft.minute)}</span>
               <button
                 type="button"
                 aria-label="Later minute"
-                onClick={() => setMinute(draft.minute + 5)}
-                disabled={isFutureTime(draft.hour, draft.minute + 5)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
+                onClick={() => setMinute(draft.minute + 1)}
+                disabled={isFutureTime(draft.hour, draft.minute + 1)}
+                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
               >
                 <Plus size={13} />
               </button>
             </div>
+          </div>
 
-            <div className="flex gap-1 rounded-xl bg-white/[0.05] p-1">
+          {/* AM/PM sits on its own row so the row above never overflows. */}
+          <div className="mt-2 flex justify-center">
+            <div className="flex w-full max-w-[180px] gap-1 rounded-xl bg-white/[0.05] p-1">
               {(["AM", "PM"] as const).map((option) => (
                 <button
                   key={option}
@@ -258,7 +311,7 @@ export function DateTimeField({
                   aria-pressed={meridiem === option}
                   onClick={() => setMeridiem(option)}
                   className={cn(
-                    "rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors",
+                    "flex-1 rounded-lg py-1.5 text-[11.5px] font-medium transition-colors",
                     meridiem === option ? "bg-white/[0.12] text-white" : "text-white/40 hover:text-white/70"
                   )}
                 >

@@ -1,7 +1,7 @@
 {
   "name": "repeat",
   "private": true,
-  "version": "1.0.6",
+  "version": "1.0.10",
   "description": "Kivo — consistency beats intensity.",
   "type": "module",
   "main": "electron/main.cjs",

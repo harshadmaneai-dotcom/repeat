@@ -92,7 +92,7 @@ export function SleepPage() {
       <GlowCard color="#8b8cf7" className="p-5">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.16em] text-white/35">
+            <p className="flex items-center gap-1.5 text-[11px] text-white/45">
               <Moon size={11} /> Most recent night
             </p>
             <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
@@ -106,11 +106,11 @@ export function SleepPage() {
           </div>
           <div className="flex gap-4 text-right">
             <div>
-              <p className="text-[9.5px] uppercase tracking-[0.1em] text-white/30">Avg bed</p>
+              <p className="text-[10px] text-white/35">Avg bed</p>
               <p className="text-[13px] font-medium text-white/80">{stats.avgBedtime}</p>
             </div>
             <div>
-              <p className="text-[9.5px] uppercase tracking-[0.1em] text-white/30">Avg wake</p>
+              <p className="text-[10px] text-white/35">Avg wake</p>
               <p className="text-[13px] font-medium text-white/80">{stats.avgWake}</p>
             </div>
           </div>

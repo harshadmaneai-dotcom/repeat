@@ -200,7 +200,7 @@ export function StatsPage() {
                 <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
                   {metrics.map((metric) => (
                     <div key={metric.label} className="min-w-0">
-                      <p className="truncate text-[9px] uppercase tracking-[0.08em] text-white/25">{metric.label}</p>
+                      <p className="truncate text-[9.5px] text-white/35">{metric.label}</p>
                       <p className="mt-0.5 truncate text-[11.5px] font-medium text-white/75" title={String(metric.value)}>{metric.value}</p>
                     </div>
                   ))}

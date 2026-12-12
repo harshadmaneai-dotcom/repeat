@@ -149,7 +149,7 @@ export function DisciplineTrackerPage() {
       <GlowCard color={discipline.color} className="p-5">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[10.5px] uppercase tracking-[0.16em] text-white/35">
+            <p className="text-[11px] text-white/45">
               {progress.period === "daily" ? "Today" : "This week"}
             </p>
             <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
@@ -251,7 +251,7 @@ export function DisciplineTrackerPage() {
         <SectionHeader title="History" description="Every record is editable and part of the unified calendar." action={<Pill>{activities.length} entries</Pill>} />
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
-            <p className="mb-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/30">Today · {formatShortDate(today)}</p>
+            <p className="mb-1 text-[10.5px] font-medium text-white/40">Today · {formatShortDate(today)}</p>
             <DayTimeline
               activities={grouped.get(today) ?? []}
               disciplinesById={disciplinesById}
@@ -263,7 +263,7 @@ export function DisciplineTrackerPage() {
           <div className="max-h-[22rem] space-y-4 overflow-y-auto pr-1">
             {historyDays.length ? historyDays.map((key) => (
               <div key={key}>
-                <p className="mb-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/30">{relativeDayLabel(key)}</p>
+                <p className="mb-1 text-[10.5px] font-medium text-white/40">{relativeDayLabel(key)}</p>
                 <DayTimeline
                   activities={grouped.get(key) ?? []}
                   disciplinesById={disciplinesById}
