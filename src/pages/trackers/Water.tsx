@@ -3,8 +3,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { addDays } from "date-fns";
 import { Check, ChevronLeft, ChevronRight, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatDayHeading, fromDateKey, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
+import { formatDayHeading, fromDateKey, lastNDays, relativeDayLabel, toDateKey, todayKey } from "../../lib/date";
 import { addWater, deleteWaterPreset, saveWaterPreset } from "../../lib/repo";
+import { successFeedback, tapFeedback } from "../../lib/alerts";
+import { useLogWhen } from "../../lib/useLogWhen";
 import { formatAmount, groupByDate, progressForDate, waterStats } from "../../lib/stats";
 import { formatTime, formatTimeShort } from "../../lib/date";
 import type { Activity, WaterPreset } from "../../lib/types";
@@ -17,7 +19,7 @@ import { Button, IconButton } from "../../components/ui/button";
 import { ErrorText, Field, Input } from "../../components/ui/field";
 import { Progress } from "../../components/ui/progress";
 import { Sheet } from "../../components/ui/sheet";
-import { cn } from "../../lib/utils";
+import { useToast } from "../../components/ui/toast";
 
 export function WaterPage() {
   const water = useLiveQuery(() => db.disciplines.get("water"), [], undefined);
@@ -26,9 +28,9 @@ export function WaterPage() {
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
   const [selected, setSelected] = useState(todayKey());
+  const toast = useToast();
   const [custom, setCustom] = useState("");
-  const [when, setWhen] = useState(nowDateTimeValue());
-  const [flash, setFlash] = useState<string | null>(null);
+  const when = useLogWhen();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Activity | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -43,18 +45,15 @@ export function WaterPage() {
   const recent = lastNDays(30, selected);
   const stats = waterStats(activities.filter((activity) => activity.localDate >= recent[0]!), 30);
 
-  const announce = (message: string) => {
-    setFlash(message);
-    setError(null);
-    window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3000);
-  };
-
   const quickAdd = async (amount: number, label: string) => {
     if (!water) return;
+    tapFeedback();
     try {
-      const activity = await addWater(water.id, amount, label, parseDateTimeInput(when));
-      announce(`${amount} ml added · ${formatTime(activity.occurredAt)}`);
-      setWhen(nowDateTimeValue());
+      const activity = await addWater(water.id, amount, label, when.at());
+      when.reset();
+      setError(null);
+      successFeedback();
+      toast(`${amount} ml added · ${formatTime(activity.occurredAt)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add water.");
     }
@@ -63,7 +62,7 @@ export function WaterPage() {
   /** Browsing to another day also moves the log time there, so adding a glass fills that day. */
   const goToDay = (key: string) => {
     setSelected(key);
-    setWhen(`${key}T${formatTimeShort(new Date())}`);
+    when.setValue(`${key}T${formatTimeShort(new Date())}`);
   };
 
   const addCustom = async () => {
@@ -80,7 +79,7 @@ export function WaterPage() {
     try {
       await saveWaterPreset({ id: presetForm.id, label: presetForm.label, amountMl: Number(presetForm.amount) });
       setPresetForm({ label: "", amount: "" });
-      announce("Cup saved");
+      toast("Cup saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that cup.");
     }
@@ -89,7 +88,7 @@ export function WaterPage() {
   const removePreset = async (preset: WaterPreset) => {
     try {
       await deleteWaterPreset(preset.id);
-      announce(`${preset.label} removed`);
+      toast(`${preset.label} removed`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove that cup.");
     }
@@ -176,8 +175,8 @@ export function WaterPage() {
           />
           <div className="mt-3">
             <WhenField
-              value={when}
-              onChange={setWhen}
+              value={when.value}
+              onChange={when.setValue}
               label="Drank at"
               hint={
                 selected === todayKey()
@@ -218,9 +217,6 @@ export function WaterPage() {
             </Button>
           </div>
 
-          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>
-            {flash ?? "."}
-          </div>
           <ErrorText>{error}</ErrorText>
         </Card>
 

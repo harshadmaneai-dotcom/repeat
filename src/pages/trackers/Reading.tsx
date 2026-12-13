@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpen, Check, Plus, Trash2 } from "lucide-react";
 import { db } from "../../lib/db";
-import { dateTimeInputValue, formatShortDate, lastNDays, parseDateTimeInput, relativeDayLabel, todayKey } from "../../lib/date";
+import { formatShortDate, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
 import { addChapter, createBook, deleteBook, deleteChapter, logReadingSession, updateBook } from "../../lib/repo";
+import { useLogWhen } from "../../lib/useLogWhen";
 import { consistencyForRange, formatAmount, groupByDate, progressForDate, readingStats, streakFor } from "../../lib/stats";
 import type { Activity, Book, BookStatus, Chapter } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
@@ -35,7 +36,8 @@ export function ReadingPage() {
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [bookForm, setBookForm] = useState({ title: "", author: "", totalPages: "", status: "reading" as BookStatus, coverUrl: "" });
-  const [sessionForm, setSessionForm] = useState({ chapterId: "", pageStart: "", pageEnd: "", duration: "", note: "", dateTime: dateTimeInputValue(new Date().toISOString()) });
+  const when = useLogWhen();
+  const [sessionForm, setSessionForm] = useState({ chapterId: "", pageStart: "", pageEnd: "", duration: "", note: "" });
   const [chapterForm, setChapterForm] = useState({ title: "", startPage: "", endPage: "" });
   const chapters = useLiveQuery<Chapter[], Chapter[]>(
     () => (selectedBookId ? db.chapters.where("bookId").equals(selectedBookId).sortBy("createdAt") : Promise.resolve([] as Chapter[])),
@@ -67,7 +69,8 @@ export function ReadingPage() {
   const openBook = (book: Book) => {
     setSelectedBookId(book.id);
     const start = String(Math.min(book.totalPages, Math.max(1, book.currentPage || 1)));
-    setSessionForm({ chapterId: "", pageStart: start, pageEnd: start, duration: "", note: "", dateTime: dateTimeInputValue(new Date().toISOString()) });
+    setSessionForm({ chapterId: "", pageStart: start, pageEnd: start, duration: "", note: "" });
+    when.reset();
     setChapterForm({ title: "", startPage: "", endPage: "" });
     setError(null);
   };
@@ -129,8 +132,9 @@ export function ReadingPage() {
         pageEnd: end,
         durationSec: duration != null ? Math.round(duration * 60) : null,
         note: sessionForm.note,
-        occurredAt: parseDateTimeInput(sessionForm.dateTime)
+        occurredAt: when.at()
       });
+      when.reset();
       flashMessage(`Saved · ${activity.pagesRead ?? 0} pages`);
       setSessionForm((current) => ({
         ...current,
@@ -417,8 +421,8 @@ export function ReadingPage() {
                 </Field>
                 <Field label="When">
                   <DateTimeField
-                    value={sessionForm.dateTime}
-                    onChange={(dateTime) => setSessionForm({ ...sessionForm, dateTime })}
+                    value={when.value}
+                    onChange={when.setValue}
                     label="Session time"
                   />
                 </Field>

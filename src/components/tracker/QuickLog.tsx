@@ -1,45 +1,33 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, Droplets, Play, Sunrise, Utensils } from "lucide-react";
+import { Check, Droplets, Loader2, Play, Sunrise, Utensils } from "lucide-react";
 import { db } from "../../lib/db";
 import { MEAL_OPTIONS } from "../../lib/display";
 import { addWater, createActivity, logMeal } from "../../lib/repo";
-import {
-  describeDateTimeInput,
-  formatDate,
-  formatTime,
-  isTodayValue,
-  nowDateTimeValue,
-  parseDateTimeInput,
-  todayKey,
-  toDateKey
-} from "../../lib/date";
+import { describeDateTimeInput, formatDate, formatTime, todayKey, toDateKey } from "../../lib/date";
+import { successFeedback, tapFeedback } from "../../lib/alerts";
+import { useLogWhen } from "../../lib/useLogWhen";
 import type { Discipline, MealType } from "../../lib/types";
 import { Card, SectionHeader } from "../ui/card";
 import { Button } from "../ui/button";
 import { WhenField } from "./WhenField";
+import { useToast } from "../ui/toast";
 import { cn } from "../../lib/utils";
 
 export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
   const navigate = useNavigate();
+  const toast = useToast();
   const presets = useLiveQuery(() => db.waterPresets.orderBy("sortOrder").toArray(), [], []);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [when, setWhen] = useState(nowDateTimeValue());
+  const when = useLogWhen();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const water = disciplines.find((discipline) => discipline.id === "water" && discipline.enabled);
   const meals = disciplines.find((discipline) => discipline.id === "meals" && discipline.enabled);
   const meditation = disciplines.find((discipline) => discipline.id === "meditation" && discipline.enabled);
   const wake = disciplines.find((discipline) => discipline.id === "wake" && discipline.enabled);
   const sleep = disciplines.find((discipline) => discipline.id === "sleep" && discipline.enabled);
-
-  const announce = (message: string) => {
-    setFlash(message);
-    window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3500);
-  };
-
-  const at = () => parseDateTimeInput(when);
-  const backdated = !isTodayValue(when);
+  const backdated = when.backdated;
 
   /** Past entries say which day they belong to, so a backdated log is never a surprise. */
   const stampFor = (occurredAt: string, localDate: string) => {
@@ -47,73 +35,88 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
     return day === todayKey() ? formatTime(occurredAt) : `${formatDate(day)} · ${formatTime(occurredAt)}`;
   };
 
-  const logWater = async (amount: number, label: string) => {
+  /** The tapped button shows a check for a moment, so the user sees which one was saved. */
+  const flashDone = (id: string) => {
+    setDone(id);
+    successFeedback();
+    window.setTimeout(() => setDone((current) => (current === id ? null : current)), 1400);
+  };
+
+  const logWater = async (amount: number, label: string, id: string) => {
     if (!water || busy) return;
-    setBusy(true);
+    setBusy(id);
     try {
-      const activity = await addWater(water.id, amount, label, at());
-      announce(`${amount} ml logged · ${stampFor(activity.occurredAt, activity.localDate)}`);
-      setWhen(nowDateTimeValue());
+      const activity = await addWater(water.id, amount, label, when.at());
+      toast(`${amount} ml logged · ${stampFor(activity.occurredAt, activity.localDate)}`);
+      when.reset();
+      flashDone(id);
     } catch (error) {
-      announce(error instanceof Error ? error.message : "Could not add water.");
+      toast(error instanceof Error ? error.message : "Could not add water.", "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const logMealAt = async (meal: MealType) => {
     if (!meals || busy) return;
-    setBusy(true);
+    setBusy(meal);
     try {
-      const activity = await logMeal(meals.id, meal, undefined, at());
-      announce(`${meal[0]!.toUpperCase()}${meal.slice(1)} logged for ${stampFor(activity.occurredAt, activity.localDate)}`);
-      setWhen(nowDateTimeValue());
+      const activity = await logMeal(meals.id, meal, undefined, when.at());
+      toast(`${meal[0]!.toUpperCase()}${meal.slice(1)} logged for ${stampFor(activity.occurredAt, activity.localDate)}`);
+      when.reset();
+      flashDone(meal);
     } catch (error) {
-      announce(error instanceof Error ? error.message : "Could not log that meal.");
+      toast(error instanceof Error ? error.message : "Could not log that meal.", "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const logMoment = async (discipline: Discipline) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(discipline.id);
     try {
       const activity = await createActivity({
         disciplineId: discipline.id,
-        occurredAt: at(),
+        occurredAt: when.at(),
         value: 1,
         unit: discipline.unit,
         source: "quick"
       });
-      announce(`${discipline.name} · ${stampFor(activity.occurredAt, activity.localDate)}`);
-      setWhen(nowDateTimeValue());
+      toast(`${discipline.name} · ${stampFor(activity.occurredAt, activity.localDate)}`);
+      when.reset();
+      flashDone(discipline.id);
     } catch (error) {
-      announce(error instanceof Error ? error.message : "Could not log that moment.");
+      toast(error instanceof Error ? error.message : "Could not log that moment.", "error");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
+  const tileClass = (active: boolean) =>
+    cn(
+      "relative rounded-2xl border px-2 py-2.5 text-center transition-all active:scale-[0.97]",
+      active
+        ? "border-[#2ee6b6]/60 bg-[#2ee6b6]/12"
+        : "border-white/[0.07] bg-white/[0.03] hover:border-[#2ee6b6]/30 hover:bg-[#2ee6b6]/[0.07]"
+    );
+
   return (
     <Card className="p-4 sm:p-5">
-      <SectionHeader
-        title="Quick log"
-        description="Log it now, or pick the day and time it really happened."
-      />
+      <SectionHeader title="Quick log" description="Log it now, or pick the day and time it really happened." />
 
       <div className="mt-3">
-        <WhenField value={when} onChange={setWhen} label="Log for" />
+        <WhenField value={when.value} onChange={when.setValue} label="Log for" />
       </div>
 
       {backdated ? (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#f2b544]/25 bg-[#f2b544]/[0.08] px-3 py-2">
           <p className="text-[11px] leading-4 text-[#ffd27a]">
-            Filling in <span className="font-medium">{describeDateTimeInput(when)}</span>. The entry lands on that day, not today.
+            Filling in <span className="font-medium">{describeDateTimeInput(when.value)}</span>. The entry lands on that day, not today.
           </p>
           <button
             type="button"
-            onClick={() => setWhen(nowDateTimeValue())}
+            onClick={when.reset}
             className="shrink-0 rounded-full bg-white/[0.08] px-2.5 py-1 text-[10.5px] font-medium text-white/70 transition-colors hover:bg-white/[0.14] hover:text-white"
           >
             Back to now
@@ -131,10 +134,16 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
               <button
                 key={preset.id}
                 type="button"
-                disabled={busy}
-                onClick={() => void logWater(preset.amountMl, preset.label)}
-                className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-2 py-2.5 text-center transition-colors hover:border-[#2ee6b6]/30 hover:bg-[#2ee6b6]/[0.07] active:scale-[0.98]"
+                disabled={Boolean(busy)}
+                onPointerDown={tapFeedback}
+                onClick={() => void logWater(preset.amountMl, preset.label, preset.id)}
+                className={tileClass(done === preset.id)}
               >
+                {busy === preset.id ? (
+                  <Loader2 size={12} className="absolute right-2 top-2 animate-spin text-white/50" />
+                ) : done === preset.id ? (
+                  <Check size={12} className="absolute right-2 top-2 animate-pop text-[#6df3d2]" />
+                ) : null}
                 <span className="block text-[13px] font-semibold text-white/85">{preset.amountMl} ml</span>
                 <span className="mt-0.5 block truncate text-[9.5px] text-white/35">{preset.label}</span>
               </button>
@@ -153,10 +162,21 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
               <button
                 key={meal.value}
                 type="button"
-                disabled={busy}
+                disabled={Boolean(busy)}
+                onPointerDown={tapFeedback}
                 onClick={() => void logMealAt(meal.value)}
-                className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-2 py-2.5 text-[11.5px] font-medium text-white/70 transition-colors hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.07] hover:text-white active:scale-[0.98]"
+                className={cn(
+                  "relative rounded-2xl border px-2 py-2.5 text-[11.5px] font-medium transition-all active:scale-[0.97]",
+                  done === meal.value
+                    ? "border-[#2ee6b6]/60 bg-[#2ee6b6]/12 text-white"
+                    : "border-white/[0.07] bg-white/[0.03] text-white/70 hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.07] hover:text-white"
+                )}
               >
+                {busy === meal.value ? (
+                  <Loader2 size={11} className="absolute right-1.5 top-1.5 animate-spin text-white/50" />
+                ) : done === meal.value ? (
+                  <Check size={11} className="absolute right-1.5 top-1.5 animate-pop text-[#6df3d2]" />
+                ) : null}
                 {meal.label}
               </button>
             ))}
@@ -173,23 +193,37 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
             {sleep ? (
               <button
                 type="button"
-                disabled={busy}
+                disabled={Boolean(busy)}
+                onPointerDown={tapFeedback}
                 onClick={() => void logMoment(sleep)}
-                className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-[#8b8cf7]/30 hover:bg-[#8b8cf7]/[0.07]"
+                className={cn(
+                  "relative rounded-2xl border px-3 py-2.5 text-left transition-all active:scale-[0.97]",
+                  done === sleep.id
+                    ? "border-[#2ee6b6]/60 bg-[#2ee6b6]/12"
+                    : "border-white/[0.07] bg-white/[0.03] hover:border-[#8b8cf7]/30 hover:bg-[#8b8cf7]/[0.07]"
+                )}
               >
+                {done === sleep.id ? <Check size={11} className="absolute right-2 top-2 animate-pop text-[#6df3d2]" /> : null}
                 <span className="block text-[12px] font-medium text-white/85">Went to bed</span>
-                <span className="mt-0.5 block text-[9.5px] text-white/35">at {formatTime(at())}</span>
+                <span className="mt-0.5 block text-[9.5px] text-white/35">at {formatTime(when.at())}</span>
               </button>
             ) : null}
             {wake ? (
               <button
                 type="button"
-                disabled={busy}
+                disabled={Boolean(busy)}
+                onPointerDown={tapFeedback}
                 onClick={() => void logMoment(wake)}
-                className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.07]"
+                className={cn(
+                  "relative rounded-2xl border px-3 py-2.5 text-left transition-all active:scale-[0.97]",
+                  done === wake.id
+                    ? "border-[#2ee6b6]/60 bg-[#2ee6b6]/12"
+                    : "border-white/[0.07] bg-white/[0.03] hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.07]"
+                )}
               >
+                {done === wake.id ? <Check size={11} className="absolute right-2 top-2 animate-pop text-[#6df3d2]" /> : null}
                 <span className="block text-[12px] font-medium text-white/85">Woke up</span>
-                <span className="mt-0.5 block text-[9.5px] text-white/35">at {formatTime(at())}</span>
+                <span className="mt-0.5 block text-[9.5px] text-white/35">at {formatTime(when.at())}</span>
               </button>
             ) : null}
           </div>
@@ -211,11 +245,6 @@ export function QuickLog({ disciplines }: { disciplines: Discipline[] }) {
         <Button variant="ghost" size="sm" onClick={() => navigate("/calendar")}>
           Open timeline
         </Button>
-      </div>
-
-      <div aria-live="polite" className={cn("mt-3 flex min-h-5 items-center gap-1.5 text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>
-        {flash ? <Check size={12} className="animate-pop" /> : null}
-        {flash ?? "."}
       </div>
     </Card>
   );

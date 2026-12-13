@@ -2,9 +2,11 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Utensils } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatShortDate, formatTime, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, todayKey } from "../../lib/date";
+import { formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
 import { MEAL_LABELS, MEAL_OPTIONS } from "../../lib/display";
 import { logMeal } from "../../lib/repo";
+import { successFeedback, tapFeedback } from "../../lib/alerts";
+import { useLogWhen } from "../../lib/useLogWhen";
 import { formatMinutes } from "../../lib/date";
 import { formatAmount, groupByDate, mealStats, progressForDate, targetForDate } from "../../lib/stats";
 import type { Activity, MealType } from "../../lib/types";
@@ -16,6 +18,7 @@ import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { ErrorText } from "../../components/ui/field";
 import { Progress } from "../../components/ui/progress";
+import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/utils";
 
 export function MealsPage() {
@@ -23,11 +26,11 @@ export function MealsPage() {
   const activities = useLiveQuery(() => db.activities.where("disciplineId").equals("meals").toArray(), [], []);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const toast = useToast();
   const [editing, setEditing] = useState<Activity | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [when, setWhen] = useState(nowDateTimeValue());
+  const when = useLogWhen();
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
@@ -48,11 +51,12 @@ export function MealsPage() {
     if (!meals || busy) return;
     setBusy(true);
     setError(null);
+    tapFeedback();
     try {
-      const activity = await logMeal(meals.id, meal, undefined, parseDateTimeInput(when));
-      setFlash(`${MEAL_LABELS[meal]} logged · ${formatTime(activity.occurredAt)}`);
-      setWhen(nowDateTimeValue());
-      window.setTimeout(() => setFlash(null), 3500);
+      const activity = await logMeal(meals.id, meal, undefined, when.at());
+      when.reset();
+      successFeedback();
+      toast(`${MEAL_LABELS[meal]} logged · ${formatTime(activity.occurredAt)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not log that meal.");
     } finally {
@@ -109,7 +113,7 @@ export function MealsPage() {
       <Card className="p-4 sm:p-5">
         <SectionHeader title="Log a meal" description="Remembered breakfast at 9? Set the time first, then tap the meal." action={<Utensils size={16} className="text-[#f2b544]/70" />} />
         <div className="mt-4">
-          <WhenField value={when} onChange={setWhen} label="Ate at" hint="Backdate a meal you forgot to log — the calendar and stats use this time." />
+          <WhenField value={when.value} onChange={when.setValue} label="Ate at" hint="Backdate a meal you forgot to log — the calendar and stats use this time." />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {MEAL_OPTIONS.map((meal) => (
@@ -121,12 +125,9 @@ export function MealsPage() {
               className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-4 text-left transition-all hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.06] active:scale-[0.98]"
             >
               <span className="text-[14px] font-medium text-white/85">{meal.label}</span>
-              <span className="mt-1 block text-[10px] text-white/30">Log at {formatTime(parseDateTimeInput(when))}</span>
+              <span className="mt-1 block text-[10px] text-white/30">Log at {formatTime(when.at())}</span>
             </button>
           ))}
-        </div>
-        <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#ffd27a]" : "text-transparent")}>
-          {flash ?? "."}
         </div>
         <ErrorText>{error}</ErrorText>
       </Card>

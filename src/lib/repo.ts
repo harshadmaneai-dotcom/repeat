@@ -401,7 +401,7 @@ export async function getActiveTimer(): Promise<ActiveTimer | undefined> {
   return db.activeTimers.get("active");
 }
 
-export async function startTimer(disciplineId: string): Promise<ActiveTimer> {
+export async function startTimer(disciplineId: string, targetSeconds: number | null = null): Promise<ActiveTimer> {
   const existing = await getActiveTimer();
   if (existing) throw new ValidationError("A timer is already in progress.");
   const now = nowIso();
@@ -413,10 +413,33 @@ export async function startTimer(disciplineId: string): Promise<ActiveTimer> {
     accumulatedMs: 0,
     state: "running",
     pausedAt: null,
-    updatedAt: now
+    updatedAt: now,
+    targetSeconds: targetSeconds && targetSeconds > 0 ? Math.round(targetSeconds) : null,
+    alertedAt: null
   };
   await db.activeTimers.put(timer);
   return timer;
+}
+
+/** Change the planned length of the session in progress. The alert can ring again. */
+export async function setTimerTarget(targetSeconds: number | null): Promise<ActiveTimer | undefined> {
+  const timer = await getActiveTimer();
+  if (!timer) return undefined;
+  const next: ActiveTimer = {
+    ...timer,
+    targetSeconds: targetSeconds && targetSeconds > 0 ? Math.round(targetSeconds) : null,
+    alertedAt: null,
+    updatedAt: nowIso()
+  };
+  await db.activeTimers.put(next);
+  return next;
+}
+
+/** Remember that the finish alert sounded, so a resume does not ring it again. */
+export async function markTimerAlerted(): Promise<void> {
+  const timer = await getActiveTimer();
+  if (!timer || timer.alertedAt) return;
+  await db.activeTimers.put({ ...timer, alertedAt: nowIso(), updatedAt: nowIso() });
 }
 
 export function timerElapsedMs(timer: ActiveTimer, at = Date.now()): number {
@@ -459,8 +482,11 @@ export async function clearTimer(): Promise<void> {
 }
 
 export async function saveTimerSession(timer: ActiveTimer): Promise<Activity> {
-  const endedAt = nowIso();
-  const durationSec = Math.max(0, Math.round(timerElapsedMs(timer) / 1000));
+  const rawSec = Math.max(0, Math.round(timerElapsedMs(timer) / 1000));
+  // A finished session lasts its planned length. Waiting to press Save must not
+  // add the minutes spent looking at the complete screen.
+  const durationSec = timer.targetSeconds && timer.targetSeconds > 0 ? Math.min(rawSec, timer.targetSeconds) : rawSec;
+  const endedAt = new Date(new Date(timer.sessionStartedAt).getTime() + durationSec * 1000).toISOString();
   const activity = await createActivity({
     disciplineId: timer.disciplineId,
     occurredAt: timer.sessionStartedAt,

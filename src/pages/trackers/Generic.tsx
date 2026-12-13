@@ -3,7 +3,9 @@ import { useParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Pause, Play, Plus, Square } from "lucide-react";
 import { db } from "../../lib/db";
-import { dateTimeInputValue, formatSeconds, formatShortDate, formatTime, lastNDays, parseDateTimeInput, relativeDayLabel, todayKey } from "../../lib/date";
+import { formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
+import { successFeedback, tapFeedback } from "../../lib/alerts";
+import { useLogWhen } from "../../lib/useLogWhen";
 import { createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
 import { formatAmount, groupByDate, measureOf, progressForDate, streakFor } from "../../lib/stats";
 import type { Activity } from "../../lib/types";
@@ -15,6 +17,7 @@ import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { ErrorText, Field, Input, Textarea } from "../../components/ui/field";
 import { Progress } from "../../components/ui/progress";
+import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/utils";
 
 export function DisciplineTrackerPage() {
@@ -27,9 +30,9 @@ export function DisciplineTrackerPage() {
   const [amount, setAmount] = useState("");
   const [minutes, setMinutes] = useState("");
   const [note, setNote] = useState("");
-  const [when, setWhen] = useState(dateTimeInputValue(new Date().toISOString()));
+  const toast = useToast();
+  const when = useLogWhen();
   const [now, setNow] = useState(Date.now());
-  const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,12 +56,6 @@ export function DisciplineTrackerPage() {
     return () => window.clearInterval(tick);
   }, [ownTimer?.id, ownTimer?.state, ownTimer?.runStartedAt, ownTimer]);
 
-  const announce = (message: string) => {
-    setFlash(message);
-    setError(null);
-    window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3500);
-  };
-
   const log = async () => {
     if (!discipline || busy) return;
     setBusy(true);
@@ -75,18 +72,19 @@ export function DisciplineTrackerPage() {
       if (discipline.tracking === "duration" && !durationSec) throw new Error("Enter how many minutes this took.");
       await createActivity({
         disciplineId: discipline.id,
-        occurredAt: parseDateTimeInput(when),
+        occurredAt: when.at(),
         value,
         durationSec,
         unit: discipline.unit,
         note: note.trim() || null,
         source: "manual"
       });
-      announce("Logged");
+      when.reset();
+      successFeedback();
       setAmount("");
       setMinutes("");
       setNote("");
-      setWhen(dateTimeInputValue(new Date().toISOString()));
+      toast("Logged");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not log that activity.");
     } finally {
@@ -96,6 +94,7 @@ export function DisciplineTrackerPage() {
 
   const start = async () => {
     if (!discipline) return;
+    tapFeedback();
     try {
       await startTimer(discipline.id);
     } catch (err) {
@@ -104,6 +103,7 @@ export function DisciplineTrackerPage() {
   };
 
   const togglePause = async () => {
+    tapFeedback();
     try {
       if (ownTimer?.state === "running") await pauseTimer();
       else await resumeTimer();
@@ -116,7 +116,8 @@ export function DisciplineTrackerPage() {
     if (!ownTimer) return;
     try {
       const activity = await saveTimerSession(ownTimer);
-      announce(`Saved · ${formatAmount((activity.durationSec ?? 0) / 60, "min")}`);
+      successFeedback();
+      toast(`Saved · ${formatAmount((activity.durationSec ?? 0) / 60, "min")}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the session.");
     }
@@ -198,7 +199,6 @@ export function DisciplineTrackerPage() {
               </div>
             </>
           )}
-          <div aria-live="polite" className={cn("mt-3 min-h-5 text-center text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>{flash ?? "."}</div>
           <ErrorText>{error}</ErrorText>
         </Card>
       ) : (
@@ -225,7 +225,7 @@ export function DisciplineTrackerPage() {
               </Field>
             ) : null}
             <div className="sm:col-span-2">
-              <WhenField value={when} onChange={setWhen} label="When did it happen" />
+              <WhenField value={when.value} onChange={when.setValue} label="When did it happen" />
             </div>
             <Field label={isNumeric || isDuration ? "Note (optional)" : "Description (optional)"} className={isNumeric || isDuration ? "sm:col-span-2" : ""}>
               <Input value={note} placeholder={isEvent ? "What happened?" : "Anything worth remembering"} onChange={(event) => setNote(event.target.value)} />
@@ -236,7 +236,6 @@ export function DisciplineTrackerPage() {
               <Plus size={14} /> {busy ? "Saving…" : isMoment ? "Save this time" : "Save entry"}
             </Button>
           </div>
-          <div aria-live="polite" className={cn("mt-2 min-h-5 text-[11px]", flash ? "text-[#c4a2fb]" : "text-transparent")}>{flash ?? "."}</div>
           <ErrorText>{error}</ErrorText>
         </Card>
       )}

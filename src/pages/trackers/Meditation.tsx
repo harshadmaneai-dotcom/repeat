@@ -1,10 +1,36 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, Pause, Play, Square, Trash2 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Bell, BellOff, Check, Pause, Play, Square, Volume2, X } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatSeconds, formatShortDate, formatTime, lastNDays, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, todayKey } from "../../lib/date";
-import { clearTimer, createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
+import { formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
+import {
+  alertVibration,
+  cancelSessionAlert,
+  notifyNow,
+  playChime,
+  requestAlertPermission,
+  scheduleSessionAlert,
+  stopChime,
+  stopVibration,
+  successFeedback,
+  tapFeedback
+} from "../../lib/alerts";
+import {
+  clearTimer,
+  createActivity,
+  markTimerAlerted,
+  pauseTimer,
+  resumeTimer,
+  saveTimerSession,
+  setSetting,
+  startTimer,
+  timerElapsedMs
+} from "../../lib/repo";
 import { formatAmount, groupByDate, progressForDate, streakFor, timerStats } from "../../lib/stats";
+import { describeLength, formatCountdown, SESSION_LENGTHS, sessionNeedsAlert, sessionRemainingMs } from "../../lib/sessionTimer";
+import { useLogWhen } from "../../lib/useLogWhen";
 import type { Activity } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
@@ -13,26 +39,39 @@ import { Card, GlowCard, SectionHeader } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { ErrorText, Field, Input } from "../../components/ui/field";
 import { WhenField } from "../../components/tracker/WhenField";
+import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/utils";
 
 const RADIUS = 54;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+/** Digits only, so the duration boxes never hold letters or symbols. */
+function digits(value: string): string {
+  return value.replace(/[^0-9]/g, "").slice(0, 3);
+}
+
 export function MeditationPage() {
+  const toast = useToast();
   const meditation = useLiveQuery(() => db.disciplines.get("meditation"), [], undefined);
   const activities = useLiveQuery(() => db.activities.where("disciplineId").equals("meditation").toArray(), [], []);
   const timer = useLiveQuery(() => db.activeTimers.get("active"), [], undefined);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const alertSetting = useLiveQuery(() => db.settings.get("timerAlerts"), [], undefined);
   const [now, setNow] = useState(Date.now());
-  const [flash, setFlash] = useState<string | null>(null);
+  /** The duration being set up, kept as text so the boxes can be typed in. */
+  const [duration, setDuration] = useState<{ minutes: string; seconds: string } | null>(null);
+  const [ringing, setRinging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [timerError, setTimerError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Activity | null>(null);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [pastWhen, setPastWhen] = useState(nowDateTimeValue());
+  const when = useLogWhen();
   const [pastMinutes, setPastMinutes] = useState("");
+  /** Remembers which session already rang, so one session never rings twice. */
+  const alerting = useRef<string | null>(null);
+  const testTimer = useRef<number | null>(null);
 
+  const alertsEnabled = alertSetting ? alertSetting.value !== false : true;
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
   const grouped = useMemo(() => groupByDate(activities), [activities]);
@@ -44,6 +83,17 @@ export function MeditationPage() {
   const recentKeys = lastNDays(7);
   const historyDays = [...grouped.keys()].filter((key) => key < today && key >= recentKeys[0]!).sort((a, b) => b.localeCompare(a));
 
+  const defaultMinutes = Math.max(1, Math.round(progress?.target ?? 10));
+  const chosen = duration ?? { minutes: String(defaultMinutes), seconds: "0" };
+  const chosenSeconds = Math.min(180 * 60, Math.max(0, (Number(chosen.minutes) || 0) * 60 + (Number(chosen.seconds) || 0)));
+  const plannedSeconds = timer?.targetSeconds ?? (chosenSeconds || defaultMinutes * 60);
+  const elapsedMs = timer ? timerElapsedMs(timer, now) : 0;
+  const clock = { elapsedMs, targetSeconds: timer ? plannedSeconds : null, alertedAt: timer?.alertedAt ?? null };
+  const remainingMs = sessionRemainingMs(clock);
+  const finished = Boolean(timer) && remainingMs === 0;
+  const remainingFraction = remainingMs != null && plannedSeconds > 0 ? remainingMs / (plannedSeconds * 1000) : 0;
+  const countdown = timer && remainingMs != null ? formatCountdown(remainingMs) : "";
+
   useEffect(() => {
     if (!timer || timer.state !== "running") return;
     setNow(Date.now());
@@ -51,32 +101,115 @@ export function MeditationPage() {
     return () => window.clearInterval(id);
   }, [timer?.id, timer?.state, timer?.runStartedAt, timer]);
 
-  const elapsedMs = timer ? timerElapsedMs(timer, now) : 0;
-  const targetSeconds = (progress?.target ?? 10) * 60;
-  const ringProgress = Math.min(1, elapsedMs / 1000 / Math.max(1, targetSeconds));
+  // Back from the lock screen: recompute at once instead of waiting for the next tick.
+  useEffect(() => {
+    const bump = () => setNow(Date.now());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") bump();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", bump);
+    window.addEventListener("pageshow", bump);
+    let remove: (() => void) | null = null;
+    if (Capacitor.isNativePlatform()) {
+      void App.addListener("appStateChange", (state) => {
+        if (state.isActive) bump();
+      }).then((handle) => {
+        remove = () => void handle.remove();
+      });
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", bump);
+      window.removeEventListener("pageshow", bump);
+      remove?.();
+    };
+  }, []);
 
-  const announce = (message: string) => {
-    setFlash(message);
-    setError(null);
-    setTimerError(null);
-    window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3500);
+  useEffect(() => stopChime, []);
+
+  // Ring once when the planned time is done, and mark it so a resume stays quiet.
+  useEffect(() => {
+    if (!timer || timer.state !== "running") return;
+    if (!sessionNeedsAlert(clock)) return;
+    const signature = `${timer.sessionStartedAt}:${plannedSeconds}`;
+    if (alerting.current === signature) return;
+    alerting.current = signature;
+    void markTimerAlerted();
+    void cancelSessionAlert();
+    if (alertsEnabled) {
+      setRinging(true);
+      playChime();
+      alertVibration();
+      void notifyNow("Meditation finished", `${describeLength(plannedSeconds)} session is complete.`);
+    }
+    // The clock object is rebuilt each render; these values are what decide the alert.
+  }, [timer?.id, timer?.alertedAt, timer?.state, finished, alertsEnabled, plannedSeconds]);
+
+  // A saved or discarded session leaves nothing ringing.
+  useEffect(() => {
+    if (timer) return;
+    stopChime();
+    stopVibration();
+    setRinging(false);
+  }, [timer]);
+
+  const stopAlert = () => {
+    stopChime();
+    stopVibration();
+    void cancelSessionAlert();
+    setRinging(false);
+    setNow(Date.now());
+  };
+
+  const scheduleAlert = (secondsLeft: number) => {
+    void requestAlertPermission().then((granted) => {
+      if (!granted) return;
+      void scheduleSessionAlert(
+        new Date(Date.now() + secondsLeft * 1000),
+        "Meditation finished",
+        `${describeLength(plannedSeconds)} session is complete.`
+      );
+    });
   };
 
   const start = async () => {
     if (!meditation) return;
+    const seconds = chosenSeconds;
+    if (seconds <= 0) {
+      setTimerError("Set a length of at least one second.");
+      return;
+    }
+    tapFeedback();
     try {
-      await startTimer(meditation.id);
-      setConfirmDiscard(false);
+      await startTimer(meditation.id, seconds);
+      alerting.current = null;
       setTimerError(null);
+      setNow(Date.now());
+      if (alertsEnabled) scheduleAlert(seconds);
     } catch (err) {
       setTimerError(err instanceof Error ? err.message : "Could not start the timer.");
     }
   };
 
+  const choosePreset = (minutes: number) => {
+    tapFeedback();
+    setDuration({ minutes: String(minutes), seconds: "0" });
+  };
+
   const togglePause = async () => {
+    tapFeedback();
     try {
-      if (timer?.state === "running") await pauseTimer();
-      else await resumeTimer();
+      if (timer?.state === "running") {
+        await pauseTimer();
+        stopChime();
+        setRinging(false);
+        void cancelSessionAlert();
+      } else {
+        await resumeTimer();
+        setNow(Date.now());
+        if (alertsEnabled && remainingMs != null && remainingMs > 0) scheduleAlert(Math.ceil(remainingMs / 1000));
+      }
     } catch (err) {
       setTimerError(err instanceof Error ? err.message : "Could not update the timer.");
     }
@@ -84,11 +217,25 @@ export function MeditationPage() {
 
   const end = async () => {
     if (!timer) return;
+    stopAlert();
+    successFeedback();
     try {
       const activity = await saveTimerSession(timer);
-      announce(`Session saved · ${formatAmount((activity.durationSec ?? 0) / 60, "min")}`);
+      toast(`Session saved · ${formatAmount((activity.durationSec ?? 0) / 60, "min")}`);
     } catch (err) {
       setTimerError(err instanceof Error ? err.message : "Could not save the session.");
+    }
+  };
+
+  /** Cancel ends the session silently: no alarm, no record. */
+  const cancel = async () => {
+    if (!timer) return;
+    stopAlert();
+    try {
+      await clearTimer();
+      toast("Session canceled");
+    } catch (err) {
+      setTimerError(err instanceof Error ? err.message : "Could not cancel the timer.");
     }
   };
 
@@ -100,7 +247,7 @@ export function MeditationPage() {
       return;
     }
     try {
-      const startedAt = parseDateTimeInput(pastWhen);
+      const startedAt = when.at();
       await createActivity({
         disciplineId: meditation.id,
         occurredAt: startedAt,
@@ -110,26 +257,55 @@ export function MeditationPage() {
         source: "manual"
       });
       setPastMinutes("");
-      setPastWhen(nowDateTimeValue());
-      announce(`Session added · ${formatAmount(minutes, "min")}`);
+      when.reset();
+      successFeedback();
+      toast(`Session added · ${formatAmount(minutes, "min")}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add that session.");
     }
   };
 
-  const discard = async () => {
-    if (!confirmDiscard) {
-      setConfirmDiscard(true);
-      return;
+  const toggleAlerts = async () => {
+    tapFeedback();
+    const next = !alertsEnabled;
+    try {
+      await setSetting("timerAlerts", next);
+      if (!next) stopAlert();
+    } catch (err) {
+      setTimerError(err instanceof Error ? err.message : "Could not save that setting.");
     }
-    await clearTimer();
-    setConfirmDiscard(false);
-    announce("Session discarded");
   };
+
+  const testAlert = async () => {
+    tapFeedback();
+    setTimerError(null);
+    setRinging(true);
+    playChime();
+    alertVibration();
+    const granted = await requestAlertPermission();
+    await notifyNow("Kivo alert test", "Sound, vibration and notifications work.");
+    if (!granted) setTimerError("Notifications are blocked for Kivo. The sound and the vibration still work in the app.");
+    if (testTimer.current) window.clearTimeout(testTimer.current);
+    testTimer.current = window.setTimeout(() => {
+      stopChime();
+      stopVibration();
+      setRinging(false);
+    }, 6000);
+  };
+
+  useEffect(
+    () => () => {
+      if (testTimer.current) window.clearTimeout(testTimer.current);
+    },
+    []
+  );
 
   if (!meditation || !progress) {
     return <Card>Meditation tracking is unavailable.</Card>;
   }
+
+  const paused = timer?.state === "paused";
+  const presetActive = !timer && Number(chosen.seconds || 0) === 0 && SESSION_LENGTHS.includes(Number(chosen.minutes) as (typeof SESSION_LENGTHS)[number]);
 
   return (
     <div className="space-y-5">
@@ -140,83 +316,196 @@ export function MeditationPage() {
         action={<Pill>{formatAmount(progress.target, "min")} / day</Pill>}
       />
 
-      <GlowCard color={meditation.color} className="p-5">
-        <div className="relative z-10 flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative h-[146px] w-[146px] shrink-0">
-            <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90" aria-hidden="true">
-              <circle cx="64" cy="64" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
-              <circle
-                cx="64"
-                cy="64"
-                r={RADIUS}
-                fill="none"
-                stroke={meditation.color}
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeDasharray={CIRCUMFERENCE}
-                strokeDashoffset={CIRCUMFERENCE * (1 - ringProgress)}
-                style={{ transition: "stroke-dashoffset 500ms linear" }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <p className="text-[26px] font-semibold tabular-nums tracking-[-0.02em] text-white">{formatSeconds(elapsedMs / 1000)}</p>
-              <p className={cn("mt-0.5 text-[10px]", timer?.state === "paused" ? "text-[#ffd27a]" : "text-white/35")}>
-                {timer?.state === "paused" ? "Paused" : timer ? "Running" : `Target ${formatAmount(progress.target, "min")}`}
-              </p>
-            </div>
-          </div>
+      <GlowCard color={meditation.color} className="p-5 sm:p-6">
+        <div className="relative z-10">
+          {!timer ? (
+            /* ------------------------------- setup ------------------------------- */
+            <div className="flex flex-col items-center gap-5">
+              <div className="text-center">
+                <p className="text-[11px] uppercase tracking-[0.16em] text-white/35">Session length</p>
+                <p className="mt-1 text-[11.5px] text-white/40">Set minutes and seconds, then start.</p>
+              </div>
 
-          <div className="w-full min-w-0 flex-1 sm:pl-6">
-            <div className="flex items-center justify-center gap-2 sm:justify-start">
+              <div className="flex items-end justify-center gap-2">
+                <label className="flex flex-col items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Session minutes"
+                    value={chosen.minutes}
+                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) => setDuration({ ...chosen, minutes: digits(event.target.value) })}
+                    className="w-[5.2rem] rounded-2xl border border-white/[0.08] bg-black/25 py-2.5 text-center text-[30px] font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#a78bfa]/60"
+                  />
+                  <span className="mt-1.5 text-[10px] uppercase tracking-[0.12em] text-white/30">min</span>
+                </label>
+                <span className="pb-7 text-[26px] font-light text-white/25">:</span>
+                <label className="flex flex-col items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Session seconds"
+                    value={chosen.seconds}
+                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) => setDuration({ ...chosen, seconds: digits(event.target.value).slice(-2) })}
+                    className="w-[5.2rem] rounded-2xl border border-white/[0.08] bg-black/25 py-2.5 text-center text-[30px] font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#a78bfa]/60"
+                  />
+                  <span className="mt-1.5 text-[10px] uppercase tracking-[0.12em] text-white/30">sec</span>
+                </label>
+              </div>
+
+              <p className="text-[12px] text-white/45">
+                Total <span className="font-medium text-white/80">{formatCountdown(Math.min(180 * 60, chosenSeconds) * 1000)}</span>
+                {" · "}
+                target {formatAmount(progress.target, "min")} today
+              </p>
+
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {SESSION_LENGTHS.map((minutes) => (
+                  <button
+                    key={minutes}
+                    type="button"
+                    aria-pressed={presetActive && Number(chosen.minutes) === minutes}
+                    onClick={() => choosePreset(minutes)}
+                    className={cn(
+                      "rounded-xl border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
+                      presetActive && Number(chosen.minutes) === minutes
+                        ? "border-[#a78bfa]/50 bg-[#a78bfa]/15 text-white"
+                        : "border-white/[0.08] bg-white/[0.03] text-white/50 hover:text-white"
+                    )}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+
+              <Button size="md" onClick={() => void start()} className="px-6">
+                <Play size={15} /> Start session
+              </Button>
+              <p className="text-[10.5px] text-white/30">Kivo rings when the time is done. Your data stays on this device.</p>
+            </div>
+          ) : (
+            /* ----------------------------- running ------------------------------ */
+            <div className="flex flex-col items-center gap-5">
+              <div className="relative h-[200px] w-[200px]">
+                <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90" aria-hidden="true">
+                  <circle cx="64" cy="64" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4" />
+                  <circle
+                    cx="64"
+                    cy="64"
+                    r={RADIUS}
+                    fill="none"
+                    stroke={finished ? "#6df3d2" : ringing ? "#ffd27a" : meditation.color}
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={CIRCUMFERENCE}
+                    strokeDashoffset={CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, remainingFraction)))}
+                    style={{ transition: "stroke-dashoffset 500ms linear" }}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <p
+                    className={cn(
+                      "font-semibold tabular-nums tracking-[-0.03em] text-white",
+                      countdown.length > 5 ? "text-[34px] sm:text-[40px]" : "text-[46px] sm:text-[54px]"
+                    )}
+                    aria-label="Time remaining"
+                  >
+                    {countdown}
+                  </p>
+                  <p className={cn("mt-1 text-[11px]", paused ? "text-[#ffd27a]" : finished ? "text-[#6df3d2]" : "text-white/40")}>
+                    {finished ? "Complete" : paused ? "Paused" : "Remaining"}
+                  </p>
+                </div>
+              </div>
+
+              {finished ? (
+                <div className="w-full max-w-sm rounded-2xl border border-[#2ee6b6]/30 bg-[#2ee6b6]/[0.08] p-4 text-center">
+                  <p className="flex items-center justify-center gap-1.5 text-[14px] font-semibold text-[#6df3d2]">
+                    <Check size={15} /> Session complete
+                  </p>
+                  <p className="mt-1 text-[11.5px] leading-5 text-white/55">
+                    You sat for {describeLength(plannedSeconds)}. Save the session, or discard it.
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
+                    {ringing ? (
+                      <Button size="sm" variant="secondary" onClick={stopAlert}>
+                        <BellOff size={13} /> Stop alarm
+                      </Button>
+                    ) : null}
+                    <Button size="sm" onClick={() => void end()}>
+                      Save session
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => void cancel()}>
+                      Discard
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button onClick={() => void togglePause()} variant="secondary">
+                      {paused ? <><Play size={15} /> Resume</> : <><Pause size={15} /> Pause</>}
+                    </Button>
+                    <Button onClick={() => void end()} variant="secondary">
+                      <Square size={13} /> End &amp; save
+                    </Button>
+                    <Button onClick={() => void cancel()} variant="ghost">
+                      <X size={14} /> Cancel
+                    </Button>
+                  </div>
+                  <p className="text-center text-[10.5px] leading-4 text-white/30">
+                    Started at {formatTime(timer.sessionStartedAt)}. The countdown uses the saved start time, so
+                    locking the screen or switching apps does not reset it.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.06] pt-4 sm:justify-between">
+            <div className="flex items-center gap-2">
               <Pill tone={progress.met ? "success" : "neutral"}>
                 {progress.met ? <><Check size={10} /> Today's target met</> : `${formatAmount(progress.current, "min")} today`}
               </Pill>
               <Pill tone="neutral">{streak.count} {streak.unit === "week" ? "wk" : "day"} streak</Pill>
             </div>
-            <h2 className="mt-3 text-center text-[19px] font-semibold tracking-tight text-white sm:text-left">
-              {timer ? "Stay with the breath." : "A few quiet minutes, repeated."}
-            </h2>
-            <p className="mt-1 text-center text-[11.5px] leading-5 text-white/40 sm:text-left">
-              {timer
-                ? `Started at ${formatTime(timer.sessionStartedAt)}. Elapsed time uses stored timestamps, so locking the screen or closing the app does not lose it.`
-                : "Start, pause, resume and end. Sessions are only saved when you choose to."}
-            </p>
-
-            <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
-              {!timer ? (
-                <Button onClick={() => void start()}>
-                  <Play size={15} /> Start session
-                </Button>
-              ) : (
-                <>
-                  <Button onClick={() => void togglePause()} variant="secondary">
-                    {timer.state === "running" ? <><Pause size={15} /> Pause</> : <><Play size={15} /> Resume</>}
-                  </Button>
-                  <Button onClick={() => void end()}>
-                    <Square size={14} /> End & save
-                  </Button>
-                  <Button onClick={() => void discard()} variant={confirmDiscard ? "danger" : "ghost"} size="md">
-                    <Trash2 size={14} /> {confirmDiscard ? "Confirm discard" : "Discard"}
-                  </Button>
-                </>
-              )}
-            </div>
-
-            <div className="mt-4">
-              <div className="mb-1.5 flex items-center justify-between text-[10.5px] text-white/35">
-                <span>Today</span>
-                <span>{formatAmount(progress.current, "min")} / {formatAmount(progress.target, "min")}</span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${progress.pct}%`, backgroundColor: meditation.color }} />
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={alertsEnabled}
+                onClick={() => void toggleAlerts()}
+                className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-white/60 transition-colors hover:text-white"
+              >
+                <span className={cn("relative h-4 w-7 rounded-full transition-colors", alertsEnabled ? "bg-[#7a2ff2]" : "bg-white/15")}>
+                  <span
+                    className={cn(
+                      "absolute top-0.5 h-3 w-3 rounded-full bg-white transition-[left]",
+                      alertsEnabled ? "left-3.5" : "left-0.5"
+                    )}
+                  />
+                </span>
+                <Volume2 size={12} /> Sound &amp; vibration
+              </button>
+              <Button size="sm" variant="ghost" onClick={() => void testAlert()}>
+                <Bell size={12} /> Test alert
+              </Button>
             </div>
           </div>
+
+          <div className="mt-3">
+            <div className="mb-1.5 flex items-center justify-between text-[10.5px] text-white/35">
+              <span>Today</span>
+              <span>{formatAmount(progress.current, "min")} / {formatAmount(progress.target, "min")}</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${progress.pct}%`, backgroundColor: meditation.color }} />
+            </div>
+          </div>
+
+          <ErrorText>{timerError}</ErrorText>
         </div>
-        <div aria-live="polite" className={cn("relative z-10 mt-3 min-h-5 text-center text-[11px] sm:text-left", flash ? "text-[#cfc2ff]" : "text-transparent")}>
-          {flash ?? "."}
-        </div>
-        <ErrorText>{timerError}</ErrorText>
       </GlowCard>
 
       <Card className="p-4 sm:p-5">
@@ -225,7 +514,7 @@ export function MeditationPage() {
           description="Sat for ten minutes before you opened the app? Add it with the time it started."
         />
         <div className="mt-3 grid gap-3 sm:grid-cols-[1.4fr_0.6fr]">
-          <WhenField value={pastWhen} onChange={setPastWhen} label="Started at" />
+          <WhenField value={when.value} onChange={when.setValue} label="Started at" />
           <Field label="Minutes">
             <Input
               type="number"

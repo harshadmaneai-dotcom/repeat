@@ -2,8 +2,10 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Moon, Sunrise } from "lucide-react";
 import { db } from "../lib/db";
-import { formatMinutes, formatShortDate, formatTime, nowDateTimeValue, parseDateTimeInput, relativeDayLabel, todayKey } from "../lib/date";
+import { formatMinutes, formatShortDate, formatTime, relativeDayLabel, todayKey } from "../lib/date";
 import { createActivity } from "../lib/repo";
+import { successFeedback, tapFeedback } from "../lib/alerts";
+import { useLogWhen } from "../lib/useLogWhen";
 import { buildSleepNights, groupByDate, sleepStats } from "../lib/stats";
 import type { Activity, Discipline } from "../lib/types";
 import { ActivityEditorSheet } from "../components/tracker/ActivityEditorSheet";
@@ -13,6 +15,7 @@ import { PageHeader, Pill, StatTile } from "../components/ui/misc";
 import { Card, GlowCard, SectionHeader } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { ErrorText } from "../components/ui/field";
+import { useToast } from "../components/ui/toast";
 import { cn } from "../lib/utils";
 
 export function SleepPage() {
@@ -23,10 +26,10 @@ export function SleepPage() {
     [],
     []
   );
+  const toast = useToast();
   const [editing, setEditing] = useState<Activity | null>(null);
-  const [bedWhen, setBedWhen] = useState(nowDateTimeValue());
-  const [wakeWhen, setWakeWhen] = useState(nowDateTimeValue());
-  const [flash, setFlash] = useState<string | null>(null);
+  const bedWhen = useLogWhen();
+  const wakeWhen = useLogWhen();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -42,29 +45,25 @@ export function SleepPage() {
     return map;
   }, [sleepDiscipline, wakeDiscipline]);
 
-  const announce = (message: string) => {
-    setFlash(message);
-    setError(null);
-    window.setTimeout(() => setFlash((current) => (current === message ? null : current)), 3500);
-  };
-
-  const log = async (discipline: Discipline | undefined, when: string, label: string) => {
+  const log = async (discipline: Discipline | undefined, at: string, label: string, reset: () => void) => {
     if (!discipline || busy) {
       if (!discipline) setError("Enable the Sleep or Wake up discipline first.");
       return;
     }
     setBusy(true);
+    tapFeedback();
     try {
       const activity = await createActivity({
         disciplineId: discipline.id,
-        occurredAt: parseDateTimeInput(when),
+        occurredAt: at,
         value: 1,
         unit: discipline.unit,
         source: "manual"
       });
-      announce(`${label} · ${formatShortDate(activity.localDate)} ${formatTime(activity.occurredAt)}`);
-      if (discipline.id === "sleep") setBedWhen(nowDateTimeValue());
-      else setWakeWhen(nowDateTimeValue());
+      reset();
+      setError(null);
+      successFeedback();
+      toast(`${label} · ${formatShortDate(activity.localDate)} ${formatTime(activity.occurredAt)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that moment.");
     } finally {
@@ -151,9 +150,9 @@ export function SleepPage() {
             <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
               <Moon size={13} className="text-[#8b8cf7]/80" /> Went to bed
             </p>
-            <WhenField value={bedWhen} onChange={setBedWhen} label="Bedtime" hint="Last night counts too." />
+            <WhenField value={bedWhen.value} onChange={bedWhen.setValue} label="Bedtime" hint="Last night counts too." />
             <div className="mt-3 flex justify-end">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void log(sleepDiscipline, bedWhen, "Bedtime saved")}>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void log(sleepDiscipline, bedWhen.at(), "Bedtime saved", bedWhen.reset)}>
                 Save bedtime
               </Button>
             </div>
@@ -163,9 +162,9 @@ export function SleepPage() {
             <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
               <Sunrise size={13} className="text-[#f2b544]/80" /> Woke up
             </p>
-            <WhenField value={wakeWhen} onChange={setWakeWhen} label="Wake time" hint="The moment you got up." />
+            <WhenField value={wakeWhen.value} onChange={wakeWhen.setValue} label="Wake time" hint="The moment you got up." />
             <div className="mt-3 flex justify-end">
-              <Button size="sm" disabled={busy} onClick={() => void log(wakeDiscipline, wakeWhen, "Wake-up saved")}>
+              <Button size="sm" disabled={busy} onClick={() => void log(wakeDiscipline, wakeWhen.at(), "Wake-up saved", wakeWhen.reset)}>
                 Save wake-up
               </Button>
             </div>
@@ -173,9 +172,6 @@ export function SleepPage() {
         </div>
       </Card>
 
-      <div aria-live="polite" className={cn("min-h-5 text-center text-[11px]", flash ? "text-[#b9baff]" : "text-transparent")}>
-        {flash ?? "."}
-      </div>
       <ErrorText>{error}</ErrorText>
 
       <Card className="p-4 sm:p-5">

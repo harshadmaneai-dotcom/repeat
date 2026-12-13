@@ -98,6 +98,10 @@ export interface ActiveTimer {
   state: TimerState;
   pausedAt: string | null;
   updatedAt: string;
+  /** Planned length in seconds. Null means an open session that counts up. */
+  targetSeconds: number | null;
+  /** Set once the finish alert has rung, so it never rings twice for one session. */
+  alertedAt: string | null;
 }
 
 export interface SettingRow {

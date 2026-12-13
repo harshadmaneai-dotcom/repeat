@@ -95,21 +95,21 @@ export function DateTimeField({
   };
 
   // One tap backdates the entry and keeps the time you already chose.
-  const recentDays = useMemo(() => lastNDays(6).reverse(), []);
+  // "Today" means now, so the field starts following the clock again.
+  const recentDays = lastNDays(6).reverse();
   const chipLabel = (key: string) => {
     const relative = relativeDayLabel(key);
     return relative === "Today" || relative === "Yesterday" ? relative : formatDayMonth(key);
   };
   const activeDay = parseValue(value).dateKey;
   const pickDay = (dateKey: string) => {
-    const parts = parseValue(value);
-    const current = new Date();
-    let { hour, minute } = parts;
-    if (dateKey === today && (hour > current.getHours() || (hour === current.getHours() && minute > current.getMinutes()))) {
-      hour = current.getHours();
-      minute = current.getMinutes();
+    if (dateKey === today) {
+      const current = new Date();
+      onChange(`${dateKey}T${pad(current.getHours())}:${pad(current.getMinutes())}`);
+      return;
     }
-    onChange(`${dateKey}T${pad(hour)}:${pad(minute)}`);
+    const parts = parseValue(value);
+    onChange(`${dateKey}T${pad(parts.hour)}:${pad(parts.minute)}`);
   };
 
   const label12 = draft.hour % 12 === 0 ? 12 : draft.hour % 12;

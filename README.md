@@ -134,6 +134,57 @@ The Android download points at `downloads/kivo-1.0.7.apk`, the desktop download 
 than overwriting the old one, and bump the version in `package.json`, `android/app/build.gradle`,
 `public/releases/manifest.json` and the links in `landing/index.html`.
 
+## Release automation
+
+Merging to `main` releases. There is no separate release branch, so `main` is the
+production line: `.github/workflows/release.yml` runs `bun run release` on every
+push to `main`. Feature branches and local commits are never released.
+
+`scripts/release.mjs` does the whole release from the exact commit that was
+checked out:
+
+1. Allocates the version from `v*` git tags (a retry of a failed release finds its
+tag and reuses the number), then bumps `package.json` and Android
+   `versionName`/`versionCode`.
+2. Runs `typecheck`, `test` and the web build, then the signed Android release APK
+   and the NSIS Windows installer.
+3. Copies both artifacts to `landing/downloads/`, checks the APK package name,
+   version code and signature, and hashes everything.
+4. Deploys the new files first while the old feed stays live, verifies both URLs
+   and their SHA-256, then writes `public/releases/manifest.json`, refreshes
+   `landing/app/` and the download links, and deploys again.
+5. Verifies the hosted feed and the app, then commits the bump and tags the
+   release. A failure before step 4 leaves the previous release in place.
+
+The Update button reads `https://kivo-daily.vercel.app/app/releases/manifest.json`
+and installs `platforms.android` (APK) or `platforms.desktop` (installer); the web
+app updates through its service worker. Nothing in the app hardcodes a release URL.
+
+```bash
+bun run release:plan    # version and steps, no changes
+bun run release         # full release, normally run by CI
+```
+
+### Repository secrets the workflow needs
+
+| Secret | What it is |
+| --- | --- |
+| `VERCEL_TOKEN` | Vercel token for the `kivo` project, so CI can deploy the site |
+| `ANDROID_KEYSTORE_BASE64` | `.keystore/repeat-release.jks`, base64 encoded |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `keystore.properties` |
+| `ANDROID_KEY_ALIAS` | `keyAlias` from `keystore.properties` |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` from `keystore.properties` |
+
+Repository variables the workflow reads: `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` (so the shipped app keeps accounts and sync), and
+`UPDATE_MANIFEST_URL` (defaults to the hosted feed). The build fails if the
+bundle does not contain that feed URL, because an Android build without it
+would only ever see its bundled release list.
+
+`GITHUB_TOKEN` is built in and is used to push the tag and the version commit.
+The Windows installer is not code-signed, so SmartScreen may warn on a new
+installer until a signing certificate is added to `electron-builder`.
+
 ## Updates
 
 `public/releases/manifest.json` is the single release feed (`app`, `latest`, `platforms.{android,desktop,web}`). The app reads it through `src/lib/updates.ts`; nothing in the UI hardcodes release URLs.
