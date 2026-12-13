@@ -341,6 +341,10 @@ async function main() {
     web: true
   });
   write("public/releases/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  // The web build was made before the manifest changed, so refresh the copy
+  // that ships inside the app bundle. Without this the hosted feed stays old.
+  fs.mkdirSync(path.join(root, "dist", "releases"), { recursive: true });
+  fs.copyFileSync(path.join(RELEASES, "manifest.json"), path.join(root, "dist", "releases", "manifest.json"));
 
   const oldVersion = previousManifest.latest?.version ?? version;
   write(
@@ -360,8 +364,22 @@ async function main() {
   log("deploying the web app and the new feed");
   log(`deployed ${await deploy()}`);
 
-  const hostedFeed = JSON.parse((await hostFile(`${PUBLIC_BASE_URL}/app/releases/manifest.json`)).toString("utf8"));
-  if (hostedFeed.latest?.version !== version) fail(`the hosted feed still says ${hostedFeed.latest?.version}`);
+  // A fresh deploy can take a few seconds to reach the production domain.
+  let hostedFeed = null;
+  for (let attempt = 1; attempt <= 8; attempt += 1) {
+    try {
+      const feed = JSON.parse((await hostFile(`${PUBLIC_BASE_URL}/app/releases/manifest.json`)).toString("utf8"));
+      if (feed.latest?.version === version) {
+        hostedFeed = feed;
+        break;
+      }
+      log(`hosted feed still says ${feed.latest?.version}; retrying (${attempt}/8)`);
+    } catch (error) {
+      log(`feed read failed (${attempt}/8): ${error instanceof Error ? error.message : String(error)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+  if (!hostedFeed) fail(`the hosted feed did not offer ${version} after 8 tries`);
   if (built.android && hostedFeed.platforms?.android?.sha256 !== built.android.sha256) fail("the hosted Android checksum differs");
   if (built.desktop && hostedFeed.platforms?.desktop?.sha256 !== built.desktop.sha256) fail("the hosted desktop checksum differs");
   for (const artifact of [built.android, built.desktop].filter(Boolean)) {
