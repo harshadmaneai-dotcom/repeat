@@ -394,7 +394,9 @@ async function main() {
   log("committing the version bump and the new feed");
   git("config", "user.name", process.env.GIT_AUTHOR_NAME || "Kivo Release");
   git("config", "user.email", process.env.GIT_AUTHOR_EMAIL || "release@kivo.local");
-  git("add", "-A", "package.json", "android/app/build.gradle", "public/releases/manifest.json", "landing/index.html", "landing/app");
+  const releaseFiles = ["package.json", "android/app/build.gradle", "public/releases/manifest.json", "landing/index.html", "landing/app"];
+  if (!SKIP_ANDROID) releaseFiles.push(`landing/downloads/${apkName}`);
+  git("add", "-A", ...releaseFiles);
   const status = git("status", "--porcelain");
   if (status) {
     git("commit", "-m", `chore(release): v${version} [skip release]`);
