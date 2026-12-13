@@ -170,7 +170,9 @@ function vercelIds() {
 async function deploy() {
   const ids = vercelIds();
   // CI passes a token; a local run uses the signed-in Vercel CLI.
-  const args = ["deploy", "--prod", "--yes", "--archive=tgz", "--scope", SCOPE];
+  // No --archive: Vercel then skips files it already has, so a deploy only
+  // uploads the new release files instead of the whole downloads folder.
+  const args = ["deploy", "--prod", "--yes", "--scope", SCOPE];
   if (process.env.VERCEL_TOKEN) args.push("--token", process.env.VERCEL_TOKEN);
   const output = run("vercel", args, {
     cwd: LANDING,
