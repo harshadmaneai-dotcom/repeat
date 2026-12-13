@@ -168,15 +168,16 @@ function vercelIds() {
 }
 
 async function deploy() {
-  if (!process.env.VERCEL_TOKEN) {
-    throw new Error("VERCEL_TOKEN is not set, so the site cannot be deployed. Add it as a repository secret.");
-  }
   const ids = vercelIds();
-  const output = run(
-    "vercel",
-    ["deploy", "--prod", "--yes", "--archive=tgz", "--scope", SCOPE, "--token", process.env.VERCEL_TOKEN],
-    { cwd: LANDING, capture: true, shell: true, env: { VERCEL_ORG_ID: ids.orgId, VERCEL_PROJECT_ID: ids.projectId } }
-  );
+  // CI passes a token; a local run uses the signed-in Vercel CLI.
+  const args = ["deploy", "--prod", "--yes", "--archive=tgz", "--scope", SCOPE];
+  if (process.env.VERCEL_TOKEN) args.push("--token", process.env.VERCEL_TOKEN);
+  const output = run("vercel", args, {
+    cwd: LANDING,
+    capture: true,
+    shell: true,
+    env: { VERCEL_ORG_ID: ids.orgId, VERCEL_PROJECT_ID: ids.projectId }
+  });
   const url = output.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("https://")).pop();
   if (!url) throw new Error("vercel deploy did not print a deployment URL.");
   return url;
