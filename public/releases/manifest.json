@@ -2,47 +2,48 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.10",
-    "releasedAt": "2026-12-12",
+    "version": "1.0.12",
+    "releasedAt": "2026-12-13",
     "minVersion": "1.0.0",
     "notes": [
-      "The cloud backend now checks itself every day, so sync is ready when you open Kivo.",
-      "Small fixes to the date and time fields.",
-      "Your existing history is kept. Updates install over the old app."
+      "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
+      "The log time now follows the clock, so an entry is saved at the time you tap it.",
+      "Your existing data is kept. Updates install over the old app."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.10",
-      "releasedAt": "2026-12-12",
-      "versionCode": 11,
-      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.10.apk",
-      "sha256": "76b1c8e2d127de5a2a9356bc3c07a979f7f08967d8ec5996a08c76fb1f650496",
-      "size": 4097854,
+      "version": "1.0.12",
+      "releasedAt": "2026-12-13",
+      "versionCode": 13,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.12.apk",
+      "sha256": "e6dc87c733afa0744e209fc53ca85541c93e9783ae58f1e51aaffef543f481f3",
+      "size": 4122160,
       "notes": [
-        "Cloud sync is ready when you open the app.",
-        "Small fixes to the date and time fields.",
-        "Your existing data is kept."
+        "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
+        "The log time now follows the clock, so an entry is saved at the time you tap it.",
+        "Your existing data is kept. Updates install over the old app."
       ]
     },
     "desktop": {
-      "version": "1.0.10",
-      "releasedAt": "2026-12-12",
-      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.10.exe",
-      "sha256": "fa548ab949b4c360c60616877a8c270572fc81e6d729264851671883316addc8",
-      "size": 101871708,
+      "version": "1.0.12",
+      "releasedAt": "2026-12-13",
+      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.12.exe",
+      "sha256": "9b6b4da84545ab44a1d7ebeaf49e89a7b77f0ce4a9a0d0672ae8817c3aca1f8b",
+      "size": 103471536,
       "notes": [
-        "The app reads its release feed online, so updates arrive without a manual download.",
-        "Small fixes to the date and time fields.",
-        "Your existing data is kept."
+        "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
+        "The log time now follows the clock, so an entry is saved at the time you tap it.",
+        "Your existing data is kept. Updates install over the old app."
       ]
     },
     "web": {
-      "version": "1.0.10",
-      "releasedAt": "2026-12-12",
+      "version": "1.0.12",
+      "releasedAt": "2026-12-13",
       "notes": [
-        "Cloud sync is ready when you open the app.",
-        "Small fixes to the date and time fields."
+        "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
+        "The log time now follows the clock, so an entry is saved at the time you tap it.",
+        "Your existing data is kept. Updates install over the old app."
       ]
     }
   }
