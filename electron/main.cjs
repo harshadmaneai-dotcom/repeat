@@ -202,9 +202,12 @@ ipcMain.handle("repeat:install", async (_event, payload) => {
       installDir: path.dirname(app.getPath("exe")),
       logFile
     });
+    // A detached PowerShell started directly can exit without running the
+    // script on some Windows setups. "start" launches it as its own process,
+    // so it survives this app closing.
     const helper = spawn(
-      "powershell.exe",
-      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath],
+      "cmd.exe",
+      ["/d", "/c", "start", "", "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath],
       { detached: true, stdio: "ignore", windowsHide: true }
     );
     helper.unref();
