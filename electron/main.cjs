@@ -136,9 +136,9 @@ try {
 
   $uninstaller = Join-Path $installDir 'Uninstall Kivo.exe'
   if (Test-Path $uninstaller) {
-    $copy = Join-Path $env:TEMP 'kivo-old-uninstaller.exe'
-    Copy-Item -LiteralPath $uninstaller -Destination $copy -Force
-    $old = Start-Process -FilePath $copy -ArgumentList '/S','/KEEP_APP_DATA' -Wait -PassThru
+    # Run in place, as a plain silent uninstall. A temp copy or the --updated
+    # flag makes some old uninstallers return exit code 2.
+    $old = Start-Process -FilePath $uninstaller -ArgumentList '/S','/KEEP_APP_DATA','/currentuser' -Wait -PassThru
     Write-Log ("old uninstaller exit " + $old.ExitCode)
   }
 
