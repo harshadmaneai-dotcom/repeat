@@ -106,8 +106,81 @@ ipcMain.handle("repeat:check", async () => {
   };
 });
 
+/** Single-quoted PowerShell literal, safe for paths with spaces or quotes. */
+function psLiteral(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+/**
+ * The old NSIS uninstaller returns a non-zero code on some installs even when it
+ * removes Kivo. The new installer treats that code as "Kivo cannot be closed" and
+ * gives up, which is why in-app updates from 1.0.10 did nothing. This helper waits
+ * for Kivo to exit, runs the old uninstaller itself (ignoring its exit code), then
+ * runs the new installer and starts the new version.
+ */
+function writeUpdateHelper({ installer, installDir, logFile }) {
+  const script = `$ErrorActionPreference = 'Stop'
+$log = ${psLiteral(logFile)}
+function Write-Log([string] $text) {
+  try { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date -Format s), $text) } catch { }
+}
+$installer = ${psLiteral(installer)}
+$installDir = ${psLiteral(installDir)}
+try {
+  Write-Log 'waiting for Kivo to close'
+  for ($i = 0; $i -lt 120; $i++) {
+    if (-not (Get-Process -Name 'Kivo' -ErrorAction SilentlyContinue)) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  Start-Sleep -Milliseconds 700
+
+  $uninstaller = Join-Path $installDir 'Uninstall Kivo.exe'
+  if (Test-Path $uninstaller) {
+    $copy = Join-Path $env:TEMP 'kivo-old-uninstaller.exe'
+    Copy-Item -LiteralPath $uninstaller -Destination $copy -Force
+    $old = Start-Process -FilePath $copy -ArgumentList '/S','/KEEP_APP_DATA' -Wait -PassThru
+    Write-Log ("old uninstaller exit " + $old.ExitCode)
+  }
+
+  $exe = Join-Path $installDir 'Kivo.exe'
+  for ($i = 0; $i -lt 120; $i++) {
+    if (-not (Test-Path $exe)) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  if (Test-Path $exe) {
+    Write-Log 'app files remain; removing the old folder'
+    Remove-Item -LiteralPath $installDir -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object {
+    $row = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+    if ($row.DisplayName -like 'Kivo*') { Remove-Item -LiteralPath $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+
+  Write-Log 'starting the new installer'
+  $new = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+  Write-Log ("installer exit " + $new.ExitCode)
+  if (Test-Path $exe) {
+    Start-Process -FilePath $exe
+    Write-Log 'started the new version'
+  } else {
+    Write-Log 'the installer did not create Kivo.exe; opening it for a manual install'
+    Start-Process -FilePath $installer
+  }
+} catch {
+  Write-Log ("update failed: " + $_.Exception.Message)
+  if (Test-Path $installer) { try { Start-Process -FilePath $installer } catch { } }
+}
+`;
+  const scriptPath = path.join(app.getPath("temp"), `kivo-update-${Date.now()}.ps1`);
+  fs.writeFileSync(scriptPath, script, "utf8");
+  return scriptPath;
+}
+
 ipcMain.handle("repeat:install", async (_event, payload) => {
   try {
+    if (process.platform !== "win32") {
+      return { ok: false, message: "Desktop updates install through the Windows installer." };
+    }
     if (!payload || typeof payload.url !== "string" || typeof payload.sha256 !== "string" || !payload.sha256) {
       return { ok: false, message: "The update is missing a download URL or checksum." };
     }
@@ -122,12 +195,25 @@ ipcMain.handle("repeat:install", async (_event, payload) => {
       return { ok: false, message: "The download did not match its checksum. Nothing was installed." };
     }
     await fsp.writeFile(target, buffer);
-    const child = spawn(target, [], { detached: true, stdio: "ignore", windowsHide: false });
-    child.unref();
-    // Give the installer a moment to start before this window closes, so it never
-    // has to fight a running copy of Kivo.
-    setTimeout(() => app.quit(), 1500);
-    return { ok: true, message: "Installer started. Kivo will close and your data will be kept." };
+
+    const logFile = path.join(app.getPath("temp"), "kivo-update.log");
+    const scriptPath = writeUpdateHelper({
+      installer: target,
+      installDir: path.dirname(app.getPath("exe")),
+      logFile
+    });
+    const helper = spawn(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath],
+      { detached: true, stdio: "ignore", windowsHide: true }
+    );
+    helper.unref();
+    // The helper waits for this process to exit before it touches any app files.
+    setTimeout(() => app.quit(), 1200);
+    return {
+      ok: true,
+      message: "Kivo will close, install the new version and start again. Your data stays. If it does not restart, open " + logFile + "."
+    };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "The update could not be installed." };
   }

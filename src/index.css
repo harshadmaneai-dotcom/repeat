@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Set on <html> by the startup text-scale probe. Android Font Size can grow text
+   without changing the viewport width, so layout rules need this signal too. */
+@custom-variant large-text (&:where([data-text-scale="large"] *, [data-text-scale="xlarge"] *));
+
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-background: #151517;
@@ -44,6 +48,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* Long titles, emails and URLs wrap instead of pushing the page sideways. */
+    overflow-wrap: anywhere;
   }
   * { -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; }
@@ -89,6 +95,9 @@
 
 .field {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: #202024;
@@ -114,8 +123,75 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 
-.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bottom-nav-height, 4.75rem) + 1.25rem); }
 @media (min-width: 1024px) { .pb-safe { padding-bottom: 2.5rem; } }
+
+/* Shared stat and form grids. They lose columns as the viewport narrows and when
+   Android Font Size enlarges the text, so values keep room to be read. */
+.stat-grid,
+.stat-grid-2,
+.stat-grid-4 {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.stat-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stat-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 380px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 640px) {
+  .stat-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+[data-text-scale="large"] .stat-grid,
+[data-text-scale="xlarge"] .stat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-text-scale="large"] .stat-grid-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-text-scale="xlarge"] .stat-grid,
+[data-text-scale="xlarge"] .stat-grid-2,
+[data-text-scale="xlarge"] .stat-grid-4 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fluid-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 360px) {
+  .fluid-grid { grid-template-columns: minmax(0, 1fr); }
+}
+[data-text-scale="large"] .fluid-grid,
+[data-text-scale="xlarge"] .fluid-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.metric-grid {
+  display: grid;
+  gap: 0.5rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 380px) {
+  .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+[data-text-scale="large"] .metric-grid,
+[data-text-scale="xlarge"] .metric-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Timeline entries keep the time and icon beside the text when there is room,
+   and move them above the text when the row gets tight. */
+.timeline-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.375rem 0.75rem; }
+.timeline-meta { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 0.625rem; }
+.timeline-body { flex: 1 1 11rem; min-width: 0; }
+[data-text-scale="large"] .timeline-meta,
+[data-text-scale="xlarge"] .timeline-meta { flex-basis: 100%; }
+
+/* At the largest accessibility text size, four tab labels no longer fit. Two rows keep them whole. */
+[data-text-scale="xlarge"] .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 :root {
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);

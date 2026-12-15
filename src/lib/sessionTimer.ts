@@ -37,6 +37,44 @@ export function formatCountdown(ms: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+export interface TimerPlanInput {
+  present: boolean;
+  state: "running" | "paused";
+  remainingMs: number | null;
+  /** End of the session on the device clock, from the saved start time. */
+  endsAtMs: number | null;
+  alerts: boolean;
+}
+
+export interface TimerPlan {
+  /** Show the countdown in the notification panel. */
+  countdown: boolean;
+  paused: boolean;
+  /** Schedule the alarm for `endsAtMs`. */
+  alarm: boolean;
+  endsAtMs: number | null;
+  remainingMs: number;
+}
+
+/**
+ * What the notification and the alarm should do for the current timer. A paused
+ * timer keeps its countdown but has no alarm, so a resume can never leave two.
+ */
+export function timerPlan(input: TimerPlanInput): TimerPlan {
+  const left = Math.max(0, input.remainingMs ?? 0);
+  if (!input.present || input.remainingMs == null || input.endsAtMs == null || left === 0) {
+    return { countdown: false, paused: false, alarm: false, endsAtMs: null, remainingMs: 0 };
+  }
+  const paused = input.state === "paused";
+  return {
+    countdown: true,
+    paused,
+    alarm: !paused && input.alerts,
+    endsAtMs: paused ? null : input.endsAtMs,
+    remainingMs: left
+  };
+}
+
 /** "20 min", "90 sec" or "1 min 30 sec" for copy and notifications. */
 export function describeLength(totalSeconds: number): string {
   const total = Math.max(0, Math.round(totalSeconds));

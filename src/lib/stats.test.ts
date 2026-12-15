@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Activity, Discipline } from "./types";
 import {
   buildSleepNights,
+  consistencyForRange,
   groupByDate,
   mealStats,
   progressForDate,
+  quitDayStatus,
+  quitStats,
   readingStats,
   sleepStats,
   streakFor,
@@ -114,6 +117,61 @@ describe("streaks", () => {
   it("stops at a missed day", () => {
     const grouped = groupByDate([activity("2026-01-03", 2500), activity("2026-01-05", 2500)]);
     expect(streakFor(discipline(), grouped, "2026-01-05", 1).count).toBe(1);
+  });
+});
+
+describe("quit habits", () => {
+  const coffee = discipline({
+    id: "quit-coffee",
+    name: "Quit coffee",
+    tracking: "event",
+    mode: "quit",
+    startedOn: "2026-01-05",
+    unit: "log",
+    targetHistory: [{ effectiveFrom: "2026-01-05", amount: 1, period: "daily", unit: "log", daysPerWeek: null, mode: "quit" }]
+  });
+
+  it("counts a finished day with no log as clean and keeps today in progress", () => {
+    const grouped = groupByDate([]);
+    expect(quitDayStatus(coffee, grouped, "2026-01-04", "2026-01-08")).toBe("before");
+    expect(quitDayStatus(coffee, grouped, "2026-01-07", "2026-01-08")).toBe("success");
+    expect(quitDayStatus(coffee, grouped, "2026-01-08", "2026-01-08")).toBe("in_progress");
+    expect(quitDayStatus(coffee, grouped, "2026-01-09", "2026-01-08")).toBe("future");
+    const stats = quitStats(coffee, grouped, "2026-01-08");
+    expect(stats.streak).toBe(3);
+    expect(stats.cleanDays).toBe(3);
+    expect(stats.slips).toBe(0);
+    expect(progressForDate(coffee, grouped, "2026-01-08", 1, "2026-01-08").met).toBe(false);
+  });
+
+  it("breaks the run when a log is added, and restores it when that log is corrected", () => {
+    const slipGrouped = groupByDate([activity("2026-01-07", 1, 9, "quit-coffee")]);
+    expect(quitDayStatus(coffee, slipGrouped, "2026-01-07", "2026-01-08")).toBe("logged");
+    expect(progressForDate(coffee, slipGrouped, "2026-01-07", 1, "2026-01-08").met).toBe(false);
+    const broken = quitStats(coffee, slipGrouped, "2026-01-08");
+    expect(broken.streak).toBe(0);
+    expect(broken.bestStreak).toBe(2);
+    expect(broken.slips).toBe(1);
+
+    const corrected = quitStats(coffee, groupByDate([]), "2026-01-08");
+    expect(corrected.streak).toBe(3);
+    expect(corrected.slips).toBe(0);
+  });
+
+  it("breaks today's run when the habit is logged today", () => {
+    const grouped = groupByDate([activity("2026-01-08", 1, 9, "quit-coffee")]);
+    const stats = quitStats(coffee, grouped, "2026-01-08");
+    expect(stats.todayStatus).toBe("logged");
+    expect(stats.streak).toBe(0);
+    expect(stats.bestStreak).toBe(3);
+    expect(stats.cleanDays).toBe(3);
+  });
+
+  it("recalculates when a past log is added and excludes today while in progress", () => {
+    expect(consistencyForRange(coffee, groupByDate([]), "2026-01-01", "2026-01-08", 1, "2026-01-08").pct).toBe(100);
+    const withSlip = groupByDate([activity("2026-01-06", 1, 9, "quit-coffee")]);
+    expect(quitStats(coffee, withSlip, "2026-01-08").bestStreak).toBe(1);
+    expect(consistencyForRange(coffee, withSlip, "2026-01-01", "2026-01-08", 1, "2026-01-08")).toEqual({ met: 2, total: 3, pct: 67 });
   });
 });
 

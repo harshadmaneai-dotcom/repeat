@@ -34,12 +34,12 @@ export function SectionHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3", className)}>
-      <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold tracking-tight text-white">{title}</h2>
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-2", className)}>
+      <div className="min-w-0 flex-1 basis-[12rem]">
+        <h2 className="text-[15px] font-semibold leading-snug tracking-tight text-white">{title}</h2>
         {description ? <p className="mt-1 text-[12.5px] leading-5 text-white/40">{description}</p> : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="max-w-full shrink-0">{action}</div> : null}
     </div>
   );
 }

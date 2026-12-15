@@ -14,9 +14,9 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3.5 text-[13px] rounded-xl gap-1.5",
-  md: "h-11 px-4 text-sm rounded-2xl gap-2",
-  lg: "h-12 px-5 text-[15px] rounded-2xl gap-2",
+  sm: "min-h-9 px-3.5 py-2 text-[13px] leading-tight rounded-xl gap-1.5",
+  md: "min-h-11 px-4 py-2.5 text-sm leading-snug rounded-2xl gap-2",
+  lg: "min-h-12 px-5 py-3 text-[15px] leading-snug rounded-2xl gap-2",
   icon: "h-10 w-10 rounded-full"
 };
 
@@ -34,7 +34,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       ref={ref}
       type={type}
       className={cn(
-        "inline-flex select-none items-center justify-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-soft)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[#7a2ff2]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#151517]",
+        "inline-flex max-w-full select-none items-center justify-center text-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-200 ease-[var(--ease-soft)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[#7a2ff2]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#151517]",
         variants[variant],
         sizes[size],
         className

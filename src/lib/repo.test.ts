@@ -85,6 +85,42 @@ describe("target history", () => {
   });
 });
 
+describe("quit habits", () => {
+  it("creates a quit discipline in log-only shape and keeps it on edit", async () => {
+    const custom = await createDiscipline({
+      name: "Quit coffee",
+      description: "No coffee",
+      icon: "cup-soda",
+      color: "#f26f4a",
+      tracking: "numeric",
+      unit: "cups",
+      amount: 2,
+      period: "weekly",
+      daysPerWeek: 3,
+      mode: "quit"
+    });
+    expect(custom.mode).toBe("quit");
+    expect(custom.tracking).toBe("event");
+    expect(custom.unit).toBe("log");
+    expect(custom.startedOn).toBe(todayKey());
+    expect(custom.targetHistory[0]).toMatchObject({ effectiveFrom: todayKey(), amount: 1, period: "daily", mode: "quit" });
+    const updated = await updateDiscipline(custom.id, {
+      name: "Quit coffee and tea",
+      description: "Both",
+      icon: custom.icon,
+      color: custom.color,
+      tracking: "numeric",
+      unit: "cups",
+      amount: 5,
+      period: "daily",
+      daysPerWeek: null
+    });
+    expect(updated.mode).toBe("quit");
+    expect(updated.targetHistory).toEqual(custom.targetHistory);
+    await db.disciplines.delete(custom.id);
+  });
+});
+
 describe("timer", () => {
   it("persists pause time and saves a session from the original start", async () => {
     const timer = await startTimer("meditation");

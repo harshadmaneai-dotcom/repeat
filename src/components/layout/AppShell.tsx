@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { BarChart3, CalendarDays, Layers, Settings, Sun } from "lucide-react";
@@ -17,18 +17,18 @@ const NAV = [
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-2.5">
       <img
         src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
         alt="Kivo"
         width={36}
         height={36}
-        className="h-9 w-9 rounded-[13px] shadow-[0_10px_28px_-14px_rgba(126,90,255,0.95)]"
+        className="h-9 w-9 shrink-0 rounded-[13px] shadow-[0_10px_28px_-14px_rgba(126,90,255,0.95)]"
       />
       {!compact ? (
-        <div className="leading-tight">
+        <div className="min-w-0 leading-tight">
           <p className="text-[16px] font-semibold tracking-[-0.01em] text-white">Kivo</p>
-          <p className="text-[10px] tracking-[0.02em] text-white/35">Consistency beats intensity.</p>
+          <p className="text-[10px] leading-snug tracking-[0.02em] text-white/35">Consistency beats intensity.</p>
         </div>
       ) : null}
     </div>
@@ -37,6 +37,7 @@ function Logo({ compact = false }: { compact?: boolean }) {
 
 export function AppShell() {
   const location = useLocation();
+  const bottomNavRef = useRef<HTMLElement>(null);
   const disciplines = useLiveQuery(
     () => db.disciplines.orderBy("sortOrder").toArray(),
     [],
@@ -51,17 +52,30 @@ export function AppShell() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // The bottom nav grows when large text wraps a label. Keep page clear of it.
+  useEffect(() => {
+    const node = bottomNavRef.current;
+    if (!node) return;
+    const update = () => {
+      document.documentElement.style.setProperty("--bottom-nav-height", `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="min-h-dvh">
       <div className="app-bg" aria-hidden="true" />
 
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.05] bg-[#151517]/85 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <Logo />
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/[0.05] bg-[#151517]/85 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <div className="min-w-0 flex-1"><Logo /></div>
         <NavLink
           to="/settings"
           aria-label="Settings"
           className={cn(
-            "flex h-9 w-9 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white",
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white",
             location.pathname === "/settings" && "bg-white/[0.07] text-white"
           )}
         >
@@ -140,10 +154,11 @@ export function AppShell() {
       </main>
 
       <nav
+        ref={bottomNavRef}
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-[#17171a]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4">
+        <div className="nav-grid mx-auto grid max-w-md grid-cols-4">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -151,7 +166,7 @@ export function AppShell() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors active:scale-95",
+                  "flex min-w-0 flex-col items-center gap-1 px-1 py-2.5 text-center text-[10px] font-medium leading-tight transition-colors active:scale-95",
                   isActive ? "text-[#b98cff]" : "text-white/35 hover:text-white/60"
                 )
               }
@@ -160,7 +175,7 @@ export function AppShell() {
                 size={20}
                 strokeWidth={1.7}
                 className={cn(
-                  "transition-transform duration-300 ease-[var(--ease-soft)]",
+                  "shrink-0 transition-transform duration-300 ease-[var(--ease-soft)]",
                   (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)) && "-translate-y-0.5"
                 )}
               />

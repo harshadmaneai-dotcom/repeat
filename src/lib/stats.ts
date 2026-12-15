@@ -1,6 +1,6 @@
 import { addDays } from "date-fns";
-import { fromDateKey, minutesFromMidnight, toDateKey, weekKeys } from "./date";
-import type { Activity, Discipline, TargetRevision, TargetPeriod } from "./types";
+import { fromDateKey, isoToLocalDate, minutesFromMidnight, toDateKey, todayKey, weekKeys } from "./date";
+import type { Activity, Discipline, DisciplineMode, TargetRevision, TargetPeriod } from "./types";
 import { formatNumber } from "./utils";
 
 export interface ProgressSummary {
@@ -33,6 +33,106 @@ export function groupByDate(activities: Activity[]): Map<string, Activity[]> {
   }
   for (const list of map.values()) list.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
   return map;
+}
+
+export function disciplineMode(discipline: Discipline): DisciplineMode {
+  if (discipline.mode === "quit") return "quit";
+  return discipline.targetHistory.some((revision) => revision.mode === "quit") ? "quit" : "build";
+}
+
+export function isQuitDiscipline(discipline: Discipline): boolean {
+  return disciplineMode(discipline) === "quit";
+}
+
+/** Local date the quit habit began. Days before it do not count. */
+export function quitStartKey(discipline: Discipline): string {
+  if (discipline.startedOn) return discipline.startedOn;
+  const revision = discipline.targetHistory.find((item) => item.mode === "quit");
+  if (revision) return revision.effectiveFrom;
+  const created = new Date(discipline.createdAt);
+  return Number.isNaN(created.getTime()) ? todayKey() : isoToLocalDate(created);
+}
+
+/** "Quit coffee" becomes "coffee" for progress and action labels. */
+export function quitHabitName(discipline: Discipline): string {
+  const name = discipline.name.replace(/^quit\s+/i, "").trim() || discipline.name;
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+export function quitRunLabel(count: number, habit: string): string {
+  return `${count} ${count === 1 ? "day" : "days"} without ${habit}`;
+}
+
+export function quitActionLabel(discipline: Discipline): string {
+  return `Log ${quitHabitName(discipline)}`;
+}
+
+export type QuitDayStatus = "before" | "future" | "in_progress" | "logged" | "success";
+
+export interface QuitStats {
+  streak: number;
+  bestStreak: number;
+  cleanDays: number;
+  slips: number;
+  cleanPct: number;
+  todayStatus: QuitDayStatus;
+  startKey: string;
+}
+
+/**
+ * A quit day is clean when no log exists. Finished clean days count as success;
+ * today stays in progress until a log arrives or the local day ends.
+ */
+export function quitDayStatus(
+  discipline: Discipline,
+  grouped: Map<string, Activity[]>,
+  dateKey: string,
+  today = todayKey()
+): QuitDayStatus {
+  const start = quitStartKey(discipline);
+  if (dateKey < start) return "before";
+  if (dateKey > today) return "future";
+  const logged = (grouped.get(dateKey) ?? []).some((item) => item.disciplineId === discipline.id);
+  if (dateKey === today) return logged ? "logged" : "in_progress";
+  return logged ? "logged" : "success";
+}
+
+export function quitStats(
+  discipline: Discipline,
+  grouped: Map<string, Activity[]>,
+  today = todayKey()
+): QuitStats {
+  const startKey = quitStartKey(discipline);
+  const limit = toDateKey(addDays(fromDateKey(today), -4000));
+  let cursor = startKey < limit ? limit : startKey;
+  let run = 0;
+  let bestStreak = 0;
+  let cleanDays = 0;
+  let slips = 0;
+  let guard = 0;
+  while (cursor <= today && guard < 4001) {
+    const status = quitDayStatus(discipline, grouped, cursor, today);
+    if (status === "success") {
+      cleanDays += 1;
+      run += 1;
+      if (run > bestStreak) bestStreak = run;
+    } else if (status === "logged") {
+      slips += 1;
+      run = 0;
+    }
+    cursor = toDateKey(addDays(fromDateKey(cursor), 1));
+    guard += 1;
+  }
+  const finished = cleanDays + slips;
+  return {
+    streak: run,
+    bestStreak,
+    cleanDays,
+    slips,
+    cleanPct: finished ? Math.round((cleanDays / finished) * 100) : 0,
+    todayStatus: quitDayStatus(discipline, grouped, today, today),
+    startKey
+  };
 }
 
 export function targetForDate(discipline: Discipline, dateKey: string): TargetRevision {
@@ -99,8 +199,22 @@ export function progressForDate(
   discipline: Discipline,
   grouped: Map<string, Activity[]>,
   dateKey: string,
-  weekStartsOn: 0 | 1 = 1
+  weekStartsOn: 0 | 1 = 1,
+  today = todayKey()
 ): ProgressSummary {
+  if (isQuitDiscipline(discipline)) {
+    const status = quitDayStatus(discipline, grouped, dateKey, today);
+    const clean = status === "success";
+    return {
+      current: clean ? 1 : 0,
+      target: 1,
+      pct: clean ? 100 : 0,
+      met: clean,
+      unit: "day",
+      period: "daily",
+      targetLabel: `Day without ${quitHabitName(discipline)}`
+    };
+  }
   const target = targetForDate(discipline, dateKey);
   const dates = rangeDatesForPeriod(target.period, dateKey, weekStartsOn);
   let current = 0;
@@ -126,6 +240,9 @@ export function streakFor(
   endKey: string,
   weekStartsOn: 0 | 1 = 1
 ): StreakSummary {
+  if (isQuitDiscipline(discipline)) {
+    return { count: quitStats(discipline, grouped, endKey).streak, unit: "day" };
+  }
   const target = targetForDate(discipline, endKey);
   if (target.period === "weekly") {
     let cursor = endKey;
@@ -164,8 +281,27 @@ export function consistencyForRange(
   grouped: Map<string, Activity[]>,
   fromKey: string,
   toKey: string,
-  weekStartsOn: 0 | 1 = 1
+  weekStartsOn: 0 | 1 = 1,
+  today = todayKey()
 ): ConsistencySummary {
+  if (isQuitDiscipline(discipline)) {
+    const start = quitStartKey(discipline);
+    let cursor = fromKey < start ? start : fromKey;
+    const end = toKey > today ? today : toKey;
+    let met = 0;
+    let total = 0;
+    while (cursor <= end) {
+      const status = quitDayStatus(discipline, grouped, cursor, today);
+      if (status === "success") {
+        met += 1;
+        total += 1;
+      } else if (status === "logged") {
+        total += 1;
+      }
+      cursor = toDateKey(addDays(fromDateKey(cursor), 1));
+    }
+    return { met, total, pct: total ? Math.round((met / total) * 100) : 0 };
+  }
   const target = targetForDate(discipline, toKey);
   if (target.period === "weekly") {
     const weeks = new Set<string>();

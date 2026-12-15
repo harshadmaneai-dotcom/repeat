@@ -5,7 +5,7 @@ import { ArrowRight, Flame } from "lucide-react";
 import { db } from "../lib/db";
 import { formatDate, formatShortDate, fromDateKey, lastNDays, todayKey, weekdayLong, weekdayShort } from "../lib/date";
 import { disciplinePath, withoutSleepCompanion } from "../lib/nav";
-import { generalStats, groupByDate, progressForDate } from "../lib/stats";
+import { generalStats, groupByDate, isQuitDiscipline, progressForDate, quitStats } from "../lib/stats";
 import { activityStreak } from "../lib/stats";
 import type { Activity } from "../lib/types";
 import { DisciplineCard } from "../components/tracker/DisciplineCard";
@@ -58,13 +58,13 @@ export function TodayPage() {
         }
       />
 
-      <GlowCard color="#7a2ff2" className="p-5">
+      <GlowCard color="#7a2ff2" className="p-4 sm:p-5">
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-5">
-          <div>
+          <div className="min-w-0 flex-1 basis-[11rem]">
             <p className="flex items-center gap-1.5 text-[11px] text-white/45">
-              <Flame size={11} className="text-[#b98cff]" /> Current streak
+              <Flame size={11} className="shrink-0 text-[#b98cff]" /> Current streak
             </p>
-            <p className="mt-1.5 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
+            <p className="mt-1.5 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white">
               {dailyStreak} <span className="text-[15px] font-medium text-white/40">{dailyStreak === 1 ? "day" : "days"}</span>
             </p>
             <p className="mt-2 max-w-[15rem] text-[12px] leading-5 text-white/40">
@@ -72,7 +72,7 @@ export function TodayPage() {
             </p>
           </div>
 
-          <div className="min-w-[190px] flex-1">
+          <div className="min-w-0 flex-1 basis-[11rem]">
             <div className="flex items-end justify-between gap-1.5">
               {last7.map((key, index) => {
                 const count = (grouped.get(key) ?? []).length;
@@ -102,7 +102,7 @@ export function TodayPage() {
           </div>
         </div>
 
-        <div className="relative z-10 mt-5 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-4">
+        <div className="stat-grid relative z-10 mt-5 border-t border-white/[0.07] pt-4">
           <div>
             <p className="text-[10px] text-white/35">Targets met today</p>
             <p className="mt-0.5 text-[16px] font-semibold text-white">{activeToday}<span className="text-[11px] font-normal text-white/35"> / {enabled.length}</span></p>
@@ -128,6 +128,7 @@ export function TodayPage() {
               <DisciplineCard
                 discipline={discipline}
                 progress={progressForDate(discipline, grouped, today, weekStartsOn)}
+                quit={isQuitDiscipline(discipline) ? quitStats(discipline, grouped, today) : undefined}
                 dateLabel={formatShortDate(today)}
                 onOpen={() => navigate(disciplinePath(discipline.id))}
                 compact
@@ -147,7 +148,7 @@ export function TodayPage() {
             </Link>
           }
         />
-        <div className="mt-3 max-h-[22rem] overflow-y-auto pr-1">
+        <div className="mt-3 min-w-0">
           <DayTimeline
             activities={todayActivities}
             disciplinesById={disciplinesById}

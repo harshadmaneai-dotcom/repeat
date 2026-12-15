@@ -182,14 +182,14 @@ export function SettingsPage() {
             const draft = draftFor(discipline);
             return (
               <div key={discipline.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-medium text-white/80">{discipline.name}</p>
-                  <p className="text-[10px] text-white/30">
+                <div className="min-w-0 flex-1 basis-[9rem]">
+                  <p className="break-words text-[12.5px] font-medium leading-snug text-white/80">{discipline.name}</p>
+                  <p className="text-[10px] leading-snug text-white/30">
                     {discipline.tracking === "moment" ? "One per day" : `Target in ${discipline.unit}`}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-[5.5rem]">
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
+                  <div className="min-w-0 flex-1 basis-[5.5rem]">
                     <Input
                       type="number"
                       min="0"
@@ -200,10 +200,10 @@ export function SettingsPage() {
                       onChange={(event) => changeDraft(discipline, { amount: event.target.value })}
                     />
                   </div>
-                  <div className="w-[7rem]">
+                  <div className="min-w-0 flex-1 basis-[7rem]">
                     <Select
                       aria-label={`${discipline.name} target period`}
-                      className="py-1.5 text-[12px]"
+                      className="w-full py-1.5 text-[12px]"
                       value={draft.period}
                       onChange={(event) => changeDraft(discipline, { period: event.target.value as TargetPeriod })}
                     >
@@ -211,7 +211,7 @@ export function SettingsPage() {
                       <option value="weekly">per week</option>
                     </Select>
                   </div>
-                  <Button size="sm" variant={savedId === discipline.id ? "secondary" : "outline"} onClick={() => void saveTarget(discipline)}>
+                  <Button size="sm" className="shrink-0" variant={savedId === discipline.id ? "secondary" : "outline"} onClick={() => void saveTarget(discipline)}>
                     {savedId === discipline.id ? "Saved" : "Save"}
                   </Button>
                 </div>
@@ -235,9 +235,9 @@ export function SettingsPage() {
           <Field label="Water cup sizes" hint="Change the one-tap buttons on the Water page.">
             <Link
               to="/water"
-              className="flex h-[42px] items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 text-[12px] text-white/60 transition-colors hover:border-white/[0.14] hover:text-white"
+              className="flex min-h-[42px] items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-left text-[12px] leading-snug text-white/60 transition-colors hover:border-white/[0.14] hover:text-white"
             >
-              Open the Water page <ArrowUpRight size={13} />
+              <span className="min-w-0">Open the Water page</span> <ArrowUpRight size={13} className="shrink-0" />
             </Link>
           </Field>
         </div>
@@ -257,9 +257,9 @@ export function SettingsPage() {
         <div className="mt-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
           {session.email ? (
             <>
-              <div className="flex items-center gap-2">
-                <UserRound size={14} className="text-white/40" />
-                <p className="truncate text-[12.5px] font-medium text-white/80">{session.email}</p>
+              <div className="flex items-start gap-2">
+                <UserRound size={14} className="mt-0.5 shrink-0 text-white/40" />
+                <p className="min-w-0 break-words text-[12.5px] font-medium leading-snug text-white/80">{session.email}</p>
               </div>
               <p className="mt-1 text-[10.5px] text-white/30">
                 {syncedAt ? `Last synced ${formatDateTime(syncedAt)}` : "Not synced yet on this device."}
@@ -313,8 +313,8 @@ export function SettingsPage() {
         <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
           <p className="text-[12px] font-medium text-white/70">Restore from backup</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input ref={fileRef} type="file" accept="application/json,.json" aria-label="Backup file" className="max-w-full text-[11px] text-white/45 file:mr-2 file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-2.5 file:py-1.5 file:text-[11px] file:text-white/70" />
-            <Select aria-label="Import mode" className="w-[9.5rem] py-1.5 text-[12px]" value={importMode} onChange={(event) => setImportMode(event.target.value === "replace" ? "replace" : "merge")}>
+            <input ref={fileRef} type="file" accept="application/json,.json" aria-label="Backup file" className="w-full min-w-0 max-w-full text-[11px] text-white/45 file:mr-2 file:max-w-full file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-2.5 file:py-1.5 file:text-[11px] file:text-white/70 sm:w-auto sm:flex-1" />
+            <Select aria-label="Import mode" className="w-full py-1.5 text-[12px] sm:w-[9.5rem]" value={importMode} onChange={(event) => setImportMode(event.target.value === "replace" ? "replace" : "merge")}>
               <option value="merge">Merge</option>
               <option value="replace">Replace all</option>
             </Select>
@@ -336,7 +336,7 @@ export function SettingsPage() {
           <Button size="sm" variant="secondary" onClick={() => void checkUpdates()} disabled={checking}>
             <RefreshCw size={13} className={cn(checking && "animate-spin")} /> {checking ? "Checking…" : "Check for updates"}
           </Button>
-          <span className="text-[11px] text-white/35">Installed version {version}</span>
+          <span className="min-w-0 break-words text-[11px] leading-snug text-white/35">Installed version {version}</span>
         </div>
         {update ? (
           <div className="mt-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3 text-[12px] leading-5">

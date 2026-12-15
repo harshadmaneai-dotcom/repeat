@@ -53,6 +53,8 @@ function disciplineToRow(row: Discipline): Row {
 }
 
 function disciplineFromRow(row: Row): Discipline {
+  const targetHistory = Array.isArray(row.target_history) ? (row.target_history as Discipline["targetHistory"]) : [];
+  const quitRevision = targetHistory.find((revision) => revision.mode === "quit");
   return {
     id: String(row.id),
     name: String(row.name ?? "Untitled"),
@@ -61,8 +63,10 @@ function disciplineFromRow(row: Row): Discipline {
     color: String(row.color ?? "#7a2ff2"),
     tracking: (row.tracking ?? "numeric") as Discipline["tracking"],
     kind: row.kind === "builtin" ? "builtin" : "custom",
+    mode: quitRevision ? "quit" : "build",
+    startedOn: quitRevision?.effectiveFrom ?? null,
     unit: String(row.unit ?? ""),
-    targetHistory: Array.isArray(row.target_history) ? (row.target_history as Discipline["targetHistory"]) : [],
+    targetHistory,
     enabled: row.enabled !== false,
     sortOrder: Number(row.sort_order ?? 0),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),

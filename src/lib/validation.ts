@@ -53,8 +53,10 @@ export function validateDisciplineInput(input: {
   amount: number;
   period: string;
   daysPerWeek: number | null;
+  mode?: string;
 }) {
   const name = requireText(input.name, "Name", 60);
+  const mode = input.mode === "quit" ? "quit" : "build";
   const tracking = validateTracking(input.tracking);
   const unit = requireText(input.unit || "units", "Unit", 20);
   const amount = Number(input.amount);
@@ -62,7 +64,7 @@ export function validateDisciplineInput(input: {
   const period = validatePeriod(input.period);
   const daysPerWeek = input.daysPerWeek == null ? null : Math.round(Number(input.daysPerWeek));
   if (daysPerWeek != null && (daysPerWeek < 1 || daysPerWeek > 7)) throw new ValidationError("Days per week must be between 1 and 7.");
-  return { name, tracking, unit, amount, period, daysPerWeek };
+  return { name, tracking, unit, amount, period, daysPerWeek, mode };
 }
 
 export function validateBookInput(input: { title: string; author?: string; totalPages: number }) {

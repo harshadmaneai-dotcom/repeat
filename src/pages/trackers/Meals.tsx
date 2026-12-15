@@ -82,12 +82,12 @@ export function MealsPage() {
         action={<Pill>{formatAmount(target.amount, target.unit)} / day</Pill>}
       />
 
-      <GlowCard color={meals.color} className="p-5">
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
+      <GlowCard color={meals.color} className="p-4 sm:p-5">
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-[12rem]">
             <p className="text-[11px] text-white/45">Logged today</p>
-            <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
-              {todayEntries.length}<span className="text-[14px] font-normal text-white/35"> of {target.amount} meals</span>
+            <p className="mt-1 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white">
+              {todayEntries.length}<span className="whitespace-nowrap text-[14px] font-normal text-white/35"> of {target.amount} meals</span>
             </p>
             <p className="mt-1.5 text-[11.5px] text-white/40">{formatShortDate(today)}</p>
           </div>
@@ -98,11 +98,11 @@ export function MealsPage() {
 
         <Progress value={progress.pct} color={meals.color} className="relative z-10 mt-4" height={6} />
 
-        <div className="relative z-10 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="stat-grid-4 relative z-10 mt-4">
           {timesByMeal.map((meal) => (
-            <div key={meal.value} className="rounded-xl border border-white/[0.06] bg-black/10 px-2.5 py-2">
-              <p className="text-[10px] text-white/35">{meal.label}</p>
-              <p className={cn("mt-0.5 truncate text-[11.5px]", meal.entries.length ? "font-medium text-white/80" : "text-white/25")}>
+            <div key={meal.value} className="min-w-0 rounded-xl border border-white/[0.06] bg-black/10 px-2.5 py-2">
+              <p className="text-[10px] leading-snug text-white/35">{meal.label}</p>
+              <p className={cn("mt-0.5 break-words text-[11.5px] leading-snug", meal.entries.length ? "font-medium text-white/80" : "text-white/25")}>
                 {meal.entries.length ? meal.entries.map((entry) => formatTime(entry.occurredAt)).join(", ") : "Not yet"}
               </p>
             </div>
@@ -115,24 +115,24 @@ export function MealsPage() {
         <div className="mt-4">
           <WhenField value={when.value} onChange={when.setValue} label="Ate at" hint="Backdate a meal you forgot to log — the calendar and stats use this time." />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="fluid-grid mt-3">
           {MEAL_OPTIONS.map((meal) => (
             <button
               key={meal.value}
               type="button"
               disabled={busy}
               onClick={() => void logNow(meal.value)}
-              className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-4 text-left transition-all hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.06] active:scale-[0.98]"
+              className="min-w-0 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-4 text-left transition-all hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.06] active:scale-[0.98]"
             >
-              <span className="text-[14px] font-medium text-white/85">{meal.label}</span>
-              <span className="mt-1 block text-[10px] text-white/30">Log at {formatTime(when.at())}</span>
+              <span className="block break-words text-[14px] font-medium leading-snug text-white/85">{meal.label}</span>
+              <span className="mt-1 block break-words text-[10px] leading-snug text-white/30">Log at {formatTime(when.at())}</span>
             </button>
           ))}
         </div>
         <ErrorText>{error}</ErrorText>
       </Card>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="stat-grid">
         <StatTile label="Avg between meals" value={stats.avgIntervalMinutes ? formatMinutes(stats.avgIntervalMinutes) : "—"} />
         <StatTile label="First meal" value={stats.avgFirst} note="30-day average" />
         <StatTile label="Last meal" value={stats.avgLast} note="30-day average" />
@@ -162,9 +162,9 @@ export function MealsPage() {
           <div className="mt-3 max-h-[24rem] space-y-4 overflow-y-auto pr-1">
             {historyDays.length ? historyDays.map((key) => (
               <div key={key}>
-                <div className="mb-1 flex items-center justify-between">
-                  <p className="text-[10.5px] font-medium text-white/40">{relativeDayLabel(key)}</p>
-                  <p className="text-[10px] text-white/25">{(grouped.get(key) ?? []).length} meals</p>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
+                  <p className="text-[10.5px] font-medium leading-snug text-white/40">{relativeDayLabel(key)}</p>
+                  <p className="text-[10px] leading-snug text-white/25">{(grouped.get(key) ?? []).length} meals</p>
                 </div>
                 <DayTimeline
                   activities={grouped.get(key) ?? []}

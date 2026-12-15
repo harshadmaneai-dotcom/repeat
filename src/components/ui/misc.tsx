@@ -15,7 +15,7 @@ export function SegmentedControl<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex gap-1 rounded-2xl bg-white/[0.05] p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("inline-flex max-w-full flex-wrap gap-1 rounded-2xl bg-white/[0.05] p-1", className)}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -57,7 +57,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-medium leading-none",
+        "inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-medium leading-tight",
         tones[tone],
         className
       )}
@@ -84,15 +84,14 @@ export function StatTile({
 }) {
   return (
     <div className={cn("min-w-0 rounded-2xl border border-white/[0.05] bg-white/[0.02] px-3.5 py-3", className)}>
-      <p className="text-[11px] text-white/40">{label}</p>
+      <p className="text-[11px] leading-snug text-white/40">{label}</p>
       <p
-        className={cn("mt-1.5 truncate text-[20px] font-semibold leading-7 tracking-tight text-white", valueClassName)}
+        className={cn("mt-1.5 break-words text-[20px] font-semibold leading-7 tracking-tight text-white", valueClassName)}
         style={color ? { color } : undefined}
-        title={typeof value === "string" ? value : undefined}
       >
         {value}
       </p>
-      {note ? <p className="mt-0.5 truncate text-[11px] text-white/35">{note}</p> : null}
+      {note ? <p className="mt-0.5 text-[11px] leading-snug text-white/35">{note}</p> : null}
     </div>
   );
 }
@@ -130,13 +129,13 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-      <div className="min-w-0">
-        {eyebrow ? <p className="text-[11px] font-medium tracking-[0.02em] text-white/40">{eyebrow}</p> : null}
-        <h1 className="mt-1 text-[26px] font-semibold leading-8 tracking-[-0.02em] text-white sm:text-[30px]">{title}</h1>
+    <header className="flex flex-col gap-3 pb-1 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
+      <div className="min-w-0 sm:flex-1 sm:basis-[14rem]">
+        {eyebrow ? <p className="text-[11px] font-medium leading-snug tracking-[0.02em] text-white/40">{eyebrow}</p> : null}
+        <h1 className="mt-1 break-words text-[26px] font-semibold leading-tight tracking-[-0.02em] text-white sm:text-[30px]">{title}</h1>
         {description ? <p className="mt-1 max-w-[42rem] text-[13px] leading-5 text-white/45">{description}</p> : null}
       </div>
-      {action ? <div className="shrink-0 sm:pb-1">{action}</div> : null}
+      {action ? <div className="max-w-full shrink-0 sm:pb-1">{action}</div> : null}
     </header>
   );
 }

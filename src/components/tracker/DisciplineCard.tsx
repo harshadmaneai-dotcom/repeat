@@ -1,13 +1,19 @@
 import { ArrowUpRight, Check } from "lucide-react";
 import type { Discipline } from "../../lib/types";
-import type { ProgressSummary } from "../../lib/stats";
-import { formatAmount } from "../../lib/stats";
+import type { ProgressSummary, QuitStats } from "../../lib/stats";
+import { formatAmount, isQuitDiscipline, quitHabitName, quitRunLabel } from "../../lib/stats";
 import { Card } from "../ui/card";
 import { Progress } from "../ui/progress";
 import { DisciplineIcon } from "../ui/discipline-icon";
 import { Pill } from "../ui/misc";
 
-function amountLine(progress: ProgressSummary, isMoment: boolean) {
+function amountLine(progress: ProgressSummary, isMoment: boolean, quit: QuitStats | undefined, habit: string) {
+  if (quit) {
+    if (quit.todayStatus === "logged") {
+      return quit.bestStreak > 0 ? `Logged today · previous best ${quitRunLabel(quit.bestStreak, habit)}` : "Logged today";
+    }
+    return `${quitRunLabel(quit.streak, habit)} · in progress today`;
+  }
   if (isMoment) return progress.met ? "Logged today" : "Not logged yet";
   return `${formatAmount(progress.current, progress.unit)} of ${formatAmount(progress.target, progress.unit)}${
     progress.period === "weekly" ? " this week" : ""
@@ -17,27 +23,31 @@ function amountLine(progress: ProgressSummary, isMoment: boolean) {
 export function DisciplineCard({
   discipline,
   progress,
+  quit,
   dateLabel,
   onOpen,
   compact = false
 }: {
   discipline: Discipline;
   progress: ProgressSummary;
+  quit?: QuitStats;
   dateLabel: string;
   onOpen: () => void;
   compact?: boolean;
 }) {
   const isMoment = discipline.tracking === "moment";
+  const habit = isQuitDiscipline(discipline) ? quitHabitName(discipline) : "";
+  const pct = quit ? quit.cleanPct : progress.pct;
 
   // Compact: the Today list. One name, one line of detail, one bar. Nothing repeats.
   if (compact) {
     return (
       <button type="button" onClick={onOpen} className="group block h-full w-full text-left">
         <Card className="flex h-full flex-col p-4 transition-[transform,background-color,border-color] duration-200 ease-[var(--ease-soft)] group-hover:border-white/[0.12] group-hover:bg-[#1c1c20] group-active:scale-[0.985] lg:group-hover:-translate-y-0.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-white">{discipline.name}</h3>
-              <p className="mt-0.5 line-clamp-1 text-[11.5px] text-white/40">{discipline.description}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-[10rem]">
+              <h3 className="break-words text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white">{discipline.name}</h3>
+              <p className="mt-0.5 break-words text-[11.5px] leading-snug text-white/40">{discipline.description}</p>
             </div>
             <span
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.06] bg-black/20"
@@ -48,9 +58,13 @@ export function DisciplineCard({
           </div>
 
           <div className="mt-3">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="truncate text-[10.5px] text-white/40">{amountLine(progress, isMoment)}</span>
-              {progress.met ? (
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="min-w-0 break-words text-[10.5px] leading-snug text-white/40">{amountLine(progress, isMoment, quit, habit)}</span>
+              {quit ? (
+                <Pill tone={quit.todayStatus === "logged" ? "warning" : "neutral"} className="shrink-0">
+                  {quit.todayStatus === "logged" ? "Logged today" : "In progress"}
+                </Pill>
+              ) : progress.met ? (
                 <Pill tone="success" className="shrink-0">
                   <Check size={10} /> Met
                 </Pill>
@@ -58,7 +72,7 @@ export function DisciplineCard({
                 <span className="shrink-0 text-[10.5px] tabular-nums text-white/40">{progress.pct}%</span>
               )}
             </div>
-            <Progress value={progress.pct} color={discipline.color} height={4} />
+            <Progress value={pct} color={discipline.color} height={4} />
           </div>
 
           <div className="mt-auto flex justify-end pt-3">
@@ -75,7 +89,7 @@ export function DisciplineCard({
     <button type="button" onClick={onOpen} className="group block h-full w-full text-left">
       <Card className="flex h-full flex-col p-5 transition-[transform,background-color,border-color] duration-200 ease-[var(--ease-soft)] group-hover:border-white/[0.12] group-hover:bg-[#1c1c20] group-active:scale-[0.985] lg:group-hover:-translate-y-0.5">
         <div className="flex items-start justify-between gap-2">
-          <span className="text-[10.5px] text-white/40">{dateLabel}</span>
+          <span className="min-w-0 text-[10.5px] leading-snug text-white/40">{dateLabel}</span>
           <span
             className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-black/20"
             style={{ color: discipline.color }}
@@ -85,19 +99,23 @@ export function DisciplineCard({
         </div>
 
         <div className="mt-5 text-center">
-          <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-white">{discipline.name}</h3>
-          <p className="mt-0.5 line-clamp-1 text-[11.5px] text-white/40">{discipline.description}</p>
+          <h3 className="break-words text-[18px] font-semibold leading-snug tracking-[-0.01em] text-white">{discipline.name}</h3>
+          <p className="mt-0.5 break-words text-[11.5px] leading-snug text-white/40">{discipline.description}</p>
         </div>
 
         <div className="mt-6">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-white/70">Progress</span>
-            <span className="text-[11px] tabular-nums text-white/60">{progress.pct}%</span>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-white/70">{quit ? "Clean days" : "Progress"}</span>
+            <span className="text-[11px] tabular-nums text-white/60">{pct}%</span>
           </div>
-          <Progress value={progress.pct} color={discipline.color} height={5} />
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="truncate text-[10.5px] text-white/35">{amountLine(progress, isMoment)}</span>
-            {progress.met ? (
+          <Progress value={pct} color={discipline.color} height={5} />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 break-words text-[10.5px] leading-snug text-white/35">{amountLine(progress, isMoment, quit, habit)}</span>
+            {quit ? (
+              <Pill tone={quit.todayStatus === "logged" ? "warning" : "neutral"} className="shrink-0">
+                {quit.todayStatus === "logged" ? "Logged today" : "In progress"}
+              </Pill>
+            ) : progress.met ? (
               <Pill tone="success" className="shrink-0">
                 <Check size={10} /> Met
               </Pill>
@@ -105,8 +123,10 @@ export function DisciplineCard({
           </div>
         </div>
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-          <span className="truncate text-[10px] text-white/25">{progress.targetLabel}</span>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+          <span className="min-w-0 break-words text-[10px] leading-snug text-white/25">
+            {quit ? "Clean days count automatically" : progress.targetLabel}
+          </span>
           <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-white/40 transition-colors group-hover:text-white/75">
             Open <ArrowUpRight size={11} />
           </span>

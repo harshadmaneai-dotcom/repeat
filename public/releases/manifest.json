@@ -2,26 +2,26 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.12",
-    "releasedAt": "2026-12-13",
+    "version": "1.0.13",
+    "releasedAt": "2026-12-14",
     "minVersion": "1.0.0",
     "notes": [
-      "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
-      "The log time now follows the clock, so an entry is saved at the time you tap it.",
+      "The meditation timer now shows a live countdown in the notification panel and rings like a clock alarm, even when Kivo is closed or the phone is locked.",
+      "Pause, resume and cancel keep the alarm in step, so it never rings early or twice.",
       "Your existing data is kept. Updates install over the old app."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.12",
-      "releasedAt": "2026-12-13",
-      "versionCode": 13,
-      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.12.apk",
-      "sha256": "e6dc87c733afa0744e209fc53ca85541c93e9783ae58f1e51aaffef543f481f3",
-      "size": 4122160,
+      "version": "1.0.13",
+      "releasedAt": "2026-12-14",
+      "versionCode": 14,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.13.apk",
+      "sha256": "f899db9283056bc0b81eda6858d2de16850644810f1e75381e0cc57bb32f4c87",
+      "size": 4127621,
       "notes": [
-        "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
-        "The log time now follows the clock, so an entry is saved at the time you tap it.",
+        "The meditation timer now shows a live countdown in the notification panel and rings like a clock alarm, even when Kivo is closed or the phone is locked.",
+        "Pause, resume and cancel keep the alarm in step, so it never rings early or twice.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },

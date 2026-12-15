@@ -3,10 +3,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../lib/db";
 import { createDiscipline, deleteDiscipline, setDisciplineEnabled, updateDiscipline } from "../lib/repo";
-import { targetForDate, targetLabel } from "../lib/stats";
+import { disciplineMode, isQuitDiscipline, targetForDate, targetLabel } from "../lib/stats";
 import { withoutSleepCompanion } from "../lib/nav";
-import type { Discipline, TargetPeriod, TrackingType } from "../lib/types";
-import { PageHeader, Pill } from "../components/ui/misc";
+import type { Discipline, DisciplineMode, TargetPeriod, TrackingType } from "../lib/types";
+import { PageHeader, Pill, SegmentedControl } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
 import { Button, IconButton } from "../components/ui/button";
 import { ErrorText, Field, Input, Select, Textarea } from "../components/ui/field";
@@ -39,6 +39,7 @@ const EMPTY_FORM = {
   description: "",
   icon: "sparkles",
   color: "#7a2ff2",
+  mode: "build" as DisciplineMode,
   tracking: "numeric" as TrackingType,
   unit: "units",
   amount: "1",
@@ -78,6 +79,7 @@ export function DisciplinesPage() {
       description: discipline.description,
       icon: discipline.icon,
       color: discipline.color,
+      mode: disciplineMode(discipline),
       tracking: discipline.tracking,
       unit: discipline.unit,
       amount: String(target.amount),
@@ -91,16 +93,18 @@ export function DisciplinesPage() {
   const save = async () => {
     setError(null);
     try {
+      const quitting = form.mode === "quit";
       const payload = {
         name: form.name,
         description: form.description,
         icon: form.icon,
         color: form.color,
-        tracking: form.tracking,
-        unit: form.unit,
-        amount: Number(form.amount),
-        period: form.period,
-        daysPerWeek: form.daysPerWeek ? Number(form.daysPerWeek) : null
+        mode: editing ? undefined : form.mode,
+        tracking: quitting ? ("event" as TrackingType) : form.tracking,
+        unit: quitting ? "log" : form.unit,
+        amount: quitting ? 1 : Number(form.amount),
+        period: quitting ? ("daily" as TargetPeriod) : form.period,
+        daysPerWeek: quitting ? null : form.daysPerWeek ? Number(form.daysPerWeek) : null
       };
       if (editing) await updateDiscipline(editing.id, payload);
       else await createDiscipline(payload);
@@ -141,7 +145,7 @@ export function DisciplinesPage() {
       <PageHeader
         eyebrow="Your systems"
         title="Disciplines"
-        description="Everything you track lives here. Turn one on or off, or change its target."
+        description="Everything you track lives here. Build a habit or quit one, and turn any of them on or off."
         action={
           <Button size="sm" onClick={openCreate}>
             <Plus size={14} /> New discipline
@@ -164,6 +168,7 @@ export function DisciplinesPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {withoutSleepCompanion(disciplines).map((discipline) => {
           const target = targetForDate(discipline, "9999-12-31");
+          const quitting = isQuitDiscipline(discipline);
           const count = counts.get(discipline.id) ?? 0;
           const disabled = !discipline.enabled || Boolean(discipline.archivedAt);
           return (
@@ -176,8 +181,8 @@ export function DisciplinesPage() {
                   <DisciplineIcon name={discipline.icon} size={17} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium text-white/90">{discipline.name}</p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-white/35">
+                  <p className="break-words text-[14px] font-medium leading-snug text-white/90">{discipline.name}</p>
+                  <p className="mt-0.5 break-words text-[11px] leading-4 text-white/35">
                     {discipline.id === "sleep" ? "Bedtime and wake up, together." : discipline.description || "No description"}
                   </p>
                 </div>
@@ -203,18 +208,31 @@ export function DisciplinesPage() {
 
               {/* Metadata stays grey. Colour is kept for state, not for tags. */}
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <Pill>{TRACKING_LABELS[discipline.tracking]}</Pill>
+                {quitting ? (
+                  <Pill tone="warning">Quit a habit</Pill>
+                ) : (
+                  <Pill>{TRACKING_LABELS[discipline.tracking]}</Pill>
+                )}
                 <Pill>{discipline.kind === "builtin" ? "Built-in" : "Custom"}</Pill>
-                <Pill>{count} {count === 1 ? "entry" : "entries"}</Pill>
+                <Pill>{count} {quitting ? (count === 1 ? "log" : "logs") : count === 1 ? "entry" : "entries"}</Pill>
               </div>
 
               <p className="mt-3 text-[11.5px] text-white/45">
-                <span className="text-white/30">Target · </span>
-                {targetLabel(target)}
-                {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
+                {quitting ? (
+                  <>
+                    <span className="text-white/30">Goal · </span>
+                    Log only when it happens. Days without a log count as clean.
+                  </>
+                ) : (
+                  <>
+                    <span className="text-white/30">Target · </span>
+                    {targetLabel(target)}
+                    {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
+                  </>
+                )}
               </p>
 
-              <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
                 <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>
                   <Pencil size={13} /> Edit
                 </Button>
@@ -241,12 +259,18 @@ export function DisciplinesPage() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editing ? `Edit ${editing.name}` : "New discipline"}
-        description={editing ? "Target changes start today and join this discipline's target history." : "Any habit can share the same record model."}
+        description={
+          editing
+            ? form.mode === "quit"
+              ? "The goal and start date stay the same. Clean days and logs recalculate automatically."
+              : "Target changes start today and join this discipline's target history."
+            : "Choose whether you are building a habit or quitting one."
+        }
         wide
         footer={
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-white/25">{editing ? "History is preserved" : "Saved locally"}</span>
-            <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 text-[10px] leading-snug text-white/25">{editing ? "History is preserved" : "Saved locally"}</span>
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setFormOpen(false)}>Cancel</Button>
               <Button size="sm" onClick={() => void save()}>{editing ? "Save changes" : "Create discipline"}</Button>
             </div>
@@ -254,34 +278,66 @@ export function DisciplinesPage() {
         }
       >
         <div className="grid gap-3 sm:grid-cols-2">
+          {editing ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:col-span-2">
+              <p className="text-[11px] leading-4 text-white/45">
+                Goal · Mode is chosen when you create a discipline.
+              </p>
+              <Pill tone={form.mode === "quit" ? "warning" : "neutral"}>
+                {form.mode === "quit" ? "Quit a habit" : "Build a habit"}
+              </Pill>
+            </div>
+          ) : (
+            <Field label="Goal" className="sm:col-span-2" hint={form.mode === "quit" ? "Only log it when it happens. A finished day with no log counts as a clean day; today stays in progress until it ends." : "Log progress toward a daily or weekly target."}>
+              <SegmentedControl
+                label="Goal"
+                value={form.mode}
+                options={[
+                  { value: "build", label: "Build a habit" },
+                  { value: "quit", label: "Quit a habit" }
+                ]}
+                onChange={(mode) => setForm({ ...form, mode })}
+              />
+            </Field>
+          )}
           <Field label="Name" className="sm:col-span-2">
-            <Input value={form.name} placeholder="Evening walk" maxLength={40} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            <Input value={form.name} placeholder={form.mode === "quit" ? "Quit coffee" : "Evening walk"} maxLength={40} onChange={(event) => setForm({ ...form, name: event.target.value })} />
           </Field>
           <Field label="Description" className="sm:col-span-2">
-            <Textarea rows={2} value={form.description} placeholder="Why this matters to you" maxLength={140} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+            <Textarea rows={2} value={form.description} placeholder={form.mode === "quit" ? "Why you want to stop" : "Why this matters to you"} maxLength={140} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           </Field>
-          <Field label="Tracking" hint={TRACKING_HINTS[form.tracking]}>
-            <Select value={form.tracking} onChange={(event) => setForm({ ...form, tracking: event.target.value as TrackingType })}>
-              {Object.entries(TRACKING_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Unit" hint="Shown in stats, e.g. ml, pages, reps, sessions.">
-            <Input value={form.unit} maxLength={12} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
-          </Field>
-          <Field label="Target amount">
-            <Input type="number" min="0" inputMode="decimal" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
-          </Field>
-          <Field label="Target period">
-            <Select value={form.period} onChange={(event) => setForm({ ...form, period: event.target.value as TargetPeriod })}>
-              <option value="daily">Per day</option>
-              <option value="weekly">Per week</option>
-            </Select>
-          </Field>
-          <Field label="Days per week (optional)" hint="For flexible weekly targets, like 4 workouts a week.">
-            <Input type="number" min="1" max="7" inputMode="numeric" value={form.daysPerWeek} placeholder="—" onChange={(event) => setForm({ ...form, daysPerWeek: event.target.value })} />
-          </Field>
+          {form.mode === "build" ? (
+            <>
+              <Field label="Tracking" hint={TRACKING_HINTS[form.tracking]}>
+                <Select value={form.tracking} onChange={(event) => setForm({ ...form, tracking: event.target.value as TrackingType })}>
+                  {Object.entries(TRACKING_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Unit" hint="Shown in stats, e.g. ml, pages, reps, sessions.">
+                <Input value={form.unit} maxLength={12} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
+              </Field>
+              <Field label="Target amount">
+                <Input type="number" min="0" inputMode="decimal" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
+              </Field>
+              <Field label="Target period">
+                <Select value={form.period} onChange={(event) => setForm({ ...form, period: event.target.value as TargetPeriod })}>
+                  <option value="daily">Per day</option>
+                  <option value="weekly">Per week</option>
+                </Select>
+              </Field>
+              <Field label="Days per week (optional)" hint="For flexible weekly targets, like 4 workouts a week.">
+                <Input type="number" min="1" max="7" inputMode="numeric" value={form.daysPerWeek} placeholder="—" onChange={(event) => setForm({ ...form, daysPerWeek: event.target.value })} />
+              </Field>
+            </>
+          ) : (
+            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:col-span-2">
+              <p className="text-[11.5px] leading-relaxed text-white/50">
+                You only log it when it happens. Days with no log count as clean after they end, today stays in progress, and each log breaks the streak. Tracking starts today.
+              </p>
+            </div>
+          )}
           <Field label="Accent colour">
             <div className="flex flex-wrap gap-1.5 pt-1">
               {COLORS.map((color) => (

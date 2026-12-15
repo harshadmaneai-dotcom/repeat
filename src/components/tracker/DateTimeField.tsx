@@ -121,13 +121,13 @@ export function DateTimeField({
         type="button"
         onClick={openPicker}
         aria-label={label}
-        className="field flex items-center justify-between gap-2 text-left transition-colors hover:border-white/20"
+        className="field flex flex-wrap items-center justify-between gap-2 text-left transition-colors hover:border-white/20"
       >
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           <CalendarDays size={15} className="shrink-0 text-white/35" />
-          <span className="truncate text-[13px]">{formatDateTime(value)}</span>
+          <span className="min-w-0 break-words text-[13px] leading-snug">{formatDateTime(value)}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-white/45">Change</span>
+        <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] leading-snug text-white/45">Change</span>
       </button>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -165,9 +165,9 @@ export function DateTimeField({
         title={label}
         description="Pick the day, then the time. It is saved exactly as you set it."
         footer={
-          <div className="flex items-center justify-between gap-3">
-            <span className="truncate text-[11px] text-white/40">{formatDateTime(toValue(draft))}</span>
-            <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 break-words text-[11px] leading-snug text-white/40">{formatDateTime(toValue(draft))}</span>
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
@@ -196,7 +196,7 @@ export function DateTimeField({
         </div>
 
         <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               aria-label="Previous month"
@@ -205,7 +205,7 @@ export function DateTimeField({
             >
               <ChevronLeft size={16} />
             </button>
-            <p className="text-[12.5px] font-medium text-white/80">{formatMonthHeading(month)}</p>
+            <p className="min-w-0 flex-1 text-center text-[12.5px] font-medium leading-snug text-white/80">{formatMonthHeading(month)}</p>
             <button
               type="button"
               aria-label="Next month"
@@ -234,7 +234,7 @@ export function DateTimeField({
                   aria-label={`${formatDate(day.key)}${day.isToday ? ", today" : ""}`}
                   aria-pressed={selected}
                   className={cn(
-                    "flex h-9 items-center justify-center rounded-xl text-[12px] transition-colors",
+                    "flex min-h-9 min-w-0 items-center justify-center rounded-xl px-0.5 py-1 text-[12px] leading-none transition-colors",
                     selected
                       ? "bg-[#7a2ff2] font-semibold text-white"
                       : day.inMonth
@@ -255,7 +255,7 @@ export function DateTimeField({
           <p className="text-[11px] text-white/35">Time</p>
 
           {/* Value row. The two steppers stay inside the card on a narrow phone. */}
-          <div className="mt-2 flex items-center justify-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
             <div className="flex min-w-0 items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-1 py-1">
               <button
                 type="button"

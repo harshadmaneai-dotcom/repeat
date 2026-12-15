@@ -7,16 +7,23 @@ import { db } from "../../lib/db";
 import { formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
 import {
   alertVibration,
-  cancelSessionAlert,
   notifyNow,
   playChime,
   requestAlertPermission,
-  scheduleSessionAlert,
   stopChime,
   stopVibration,
   successFeedback,
   tapFeedback
 } from "../../lib/alerts";
+import {
+  dismissNativeAlarm,
+  isAndroidApp,
+  openTimerSetting,
+  syncNativeTimer,
+  timerStatus,
+  type TimerSettingTarget,
+  type TimerStatus
+} from "../../lib/timerNative";
 import {
   clearTimer,
   createActivity,
@@ -29,7 +36,7 @@ import {
   timerElapsedMs
 } from "../../lib/repo";
 import { formatAmount, groupByDate, progressForDate, streakFor, timerStats } from "../../lib/stats";
-import { describeLength, formatCountdown, SESSION_LENGTHS, sessionNeedsAlert, sessionRemainingMs } from "../../lib/sessionTimer";
+import { describeLength, formatCountdown, SESSION_LENGTHS, sessionNeedsAlert, sessionRemainingMs, timerPlan } from "../../lib/sessionTimer";
 import { useLogWhen } from "../../lib/useLogWhen";
 import type { Activity } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
@@ -70,6 +77,8 @@ export function MeditationPage() {
   /** Remembers which session already rang, so one session never rings twice. */
   const alerting = useRef<string | null>(null);
   const testTimer = useRef<number | null>(null);
+  const syncedPlan = useRef<string | null>(null);
+  const [nativeStatus, setNativeStatus] = useState<TimerStatus | null>(null);
 
   const alertsEnabled = alertSetting ? alertSetting.value !== false : true;
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
@@ -93,6 +102,21 @@ export function MeditationPage() {
   const finished = Boolean(timer) && remainingMs === 0;
   const remainingFraction = remainingMs != null && plannedSeconds > 0 ? remainingMs / (plannedSeconds * 1000) : 0;
   const countdown = timer && remainingMs != null ? formatCountdown(remainingMs) : "";
+  // The end time comes from the saved start, so it does not drift while the app is away.
+  const endsAtMs =
+    timer && timer.state === "running" && timer.targetSeconds != null
+      ? new Date(timer.runStartedAt).getTime() + timer.targetSeconds * 1000 - timer.accumulatedMs
+      : null;
+  const plan = timerPlan({
+    present: Boolean(timer),
+    state: timer?.state ?? "running",
+    remainingMs: timer ? remainingMs : null,
+    endsAtMs,
+    alerts: alertsEnabled
+  });
+  const planSignature = `${plan.countdown}|${plan.paused}|${plan.alarm}|${plan.endsAtMs ?? 0}|${
+    plan.paused ? Math.ceil(plan.remainingMs / 1000) : 0
+  }`;
 
   useEffect(() => {
     if (!timer || timer.state !== "running") return;
@@ -128,6 +152,60 @@ export function MeditationPage() {
 
   useEffect(() => stopChime, []);
 
+  const loadNativeStatus = () => {
+    if (!isAndroidApp()) return;
+    void timerStatus().then((next) => {
+      if (next) setNativeStatus(next);
+    });
+  };
+
+  // The native side owns the countdown notification and the scheduled alarm.
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    if (syncedPlan.current === planSignature) return;
+    syncedPlan.current = planSignature;
+    void syncNativeTimer({
+      countdown: plan.countdown,
+      paused: plan.paused,
+      alarm: plan.alarm,
+      endAtMs: plan.endsAtMs,
+      remainingMs: plan.remainingMs,
+      targetSeconds: plannedSeconds
+    });
+  }, [planSignature]);
+
+  // Refresh the permission card when the page opens or the session changes.
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    loadNativeStatus();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadNativeStatus();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", loadNativeStatus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", loadNativeStatus);
+    };
+  }, [timer?.id, timer?.state]);
+
+  // The alarm rings on its own. Follow it, so the stop button matches the sound.
+  useEffect(() => {
+    if (!finished || !isAndroidApp()) return;
+    let alive = true;
+    const read = () => {
+      void timerStatus().then((next) => {
+        if (alive && next) setRinging(next.ringing);
+      });
+    };
+    read();
+    const id = window.setInterval(read, 1500);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [finished]);
+
   // Ring once when the planned time is done, and mark it so a resume stays quiet.
   useEffect(() => {
     if (!timer || timer.state !== "running") return;
@@ -136,12 +214,16 @@ export function MeditationPage() {
     if (alerting.current === signature) return;
     alerting.current = signature;
     void markTimerAlerted();
-    void cancelSessionAlert();
     if (alertsEnabled) {
       setRinging(true);
-      playChime();
-      alertVibration();
-      void notifyNow("Meditation finished", `${describeLength(plannedSeconds)} session is complete.`);
+      if (isAndroidApp()) {
+        // Android rings the alarm from its own service, so the app stays quiet.
+        loadNativeStatus();
+      } else {
+        playChime();
+        alertVibration();
+        void notifyNow("Meditation finished", `${describeLength(plannedSeconds)} session is complete.`);
+      }
     }
     // The clock object is rebuilt each render; these values are what decide the alert.
   }, [timer?.id, timer?.alertedAt, timer?.state, finished, alertsEnabled, plannedSeconds]);
@@ -157,20 +239,9 @@ export function MeditationPage() {
   const stopAlert = () => {
     stopChime();
     stopVibration();
-    void cancelSessionAlert();
+    void dismissNativeAlarm();
     setRinging(false);
     setNow(Date.now());
-  };
-
-  const scheduleAlert = (secondsLeft: number) => {
-    void requestAlertPermission().then((granted) => {
-      if (!granted) return;
-      void scheduleSessionAlert(
-        new Date(Date.now() + secondsLeft * 1000),
-        "Meditation finished",
-        `${describeLength(plannedSeconds)} session is complete.`
-      );
-    });
   };
 
   const start = async () => {
@@ -186,7 +257,7 @@ export function MeditationPage() {
       alerting.current = null;
       setTimerError(null);
       setNow(Date.now());
-      if (alertsEnabled) scheduleAlert(seconds);
+      void requestAlertPermission();
     } catch (err) {
       setTimerError(err instanceof Error ? err.message : "Could not start the timer.");
     }
@@ -204,11 +275,9 @@ export function MeditationPage() {
         await pauseTimer();
         stopChime();
         setRinging(false);
-        void cancelSessionAlert();
       } else {
         await resumeTimer();
         setNow(Date.now());
-        if (alertsEnabled && remainingMs != null && remainingMs > 0) scheduleAlert(Math.ceil(remainingMs / 1000));
       }
     } catch (err) {
       setTimerError(err instanceof Error ? err.message : "Could not update the timer.");
@@ -306,6 +375,18 @@ export function MeditationPage() {
 
   const paused = timer?.state === "paused";
   const presetActive = !timer && Number(chosen.seconds || 0) === 0 && SESSION_LENGTHS.includes(Number(chosen.minutes) as (typeof SESSION_LENGTHS)[number]);
+  const missingSettings = nativeStatus
+    ? ([{ target: "notifications", title: "Notifications are blocked", detail: "Turn on notifications so the countdown and the alarm can show.", action: "Open" },
+        { target: "exactAlarm", title: "Exact alarms are blocked", detail: "Android may ring the alarm late. Allow alarms and reminders for Kivo.", action: "Allow" },
+        { target: "battery", title: "Battery saver can stop the alarm", detail: "Open battery settings and set Kivo to Unrestricted.", action: "Open" },
+        { target: "fullScreen", title: "The alarm cannot open over the lock screen", detail: "Allow full-screen notifications. The ring and the sound still work.", action: "Allow" }
+      ].filter((item) => {
+        if (item.target === "notifications") return !nativeStatus.notifications;
+        if (item.target === "exactAlarm") return !nativeStatus.exactAlarm;
+        if (item.target === "battery") return !nativeStatus.battery;
+        return !nativeStatus.fullScreen;
+      }) as { target: TimerSettingTarget; title: string; detail: string; action: string }[])
+    : [];
 
   return (
     <div className="space-y-5">
@@ -326,8 +407,8 @@ export function MeditationPage() {
                 <p className="mt-1 text-[11.5px] text-white/40">Set minutes and seconds, then start.</p>
               </div>
 
-              <div className="flex items-end justify-center gap-2">
-                <label className="flex flex-col items-center">
+              <div className="flex max-w-full flex-wrap items-end justify-center gap-2">
+                <label className="flex min-w-0 flex-col items-center">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -335,7 +416,7 @@ export function MeditationPage() {
                     value={chosen.minutes}
                     onFocus={(event) => event.currentTarget.select()}
                     onChange={(event) => setDuration({ ...chosen, minutes: digits(event.target.value) })}
-                    className="w-[5.2rem] rounded-2xl border border-white/[0.08] bg-black/25 py-2.5 text-center text-[30px] font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#a78bfa]/60"
+                    className="w-[38vw] min-w-[5.2rem] max-w-[8rem] rounded-2xl border border-white/[0.08] bg-black/25 px-2 py-2.5 text-center text-[30px] font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#a78bfa]/60"
                   />
                   <span className="mt-1.5 text-[10px] uppercase tracking-[0.12em] text-white/30">min</span>
                 </label>
@@ -348,7 +429,7 @@ export function MeditationPage() {
                     value={chosen.seconds}
                     onFocus={(event) => event.currentTarget.select()}
                     onChange={(event) => setDuration({ ...chosen, seconds: digits(event.target.value).slice(-2) })}
-                    className="w-[5.2rem] rounded-2xl border border-white/[0.08] bg-black/25 py-2.5 text-center text-[30px] font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#a78bfa]/60"
+                    className="w-[38vw] min-w-[5.2rem] max-w-[8rem] rounded-2xl border border-white/[0.08] bg-black/25 px-2 py-2.5 text-center text-[30px] font-semibold tabular-nums text-white outline-none transition-colors focus:border-[#a78bfa]/60"
                   />
                   <span className="mt-1.5 text-[10px] uppercase tracking-[0.12em] text-white/30">sec</span>
                 </label>
@@ -387,7 +468,7 @@ export function MeditationPage() {
           ) : (
             /* ----------------------------- running ------------------------------ */
             <div className="flex flex-col items-center gap-5">
-              <div className="relative h-[200px] w-[200px]">
+              <div className="relative h-[min(15rem,72vw)] w-[min(15rem,72vw)]">
                 <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90" aria-hidden="true">
                   <circle cx="64" cy="64" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4" />
                   <circle
@@ -407,7 +488,7 @@ export function MeditationPage() {
                   <p
                     className={cn(
                       "font-semibold tabular-nums tracking-[-0.03em] text-white",
-                      countdown.length > 5 ? "text-[34px] sm:text-[40px]" : "text-[46px] sm:text-[54px]"
+                      countdown.length > 5 ? "px-3 text-[26px] sm:text-[36px]" : "text-[32px] sm:text-[46px]"
                     )}
                     aria-label="Time remaining"
                   >
@@ -464,7 +545,7 @@ export function MeditationPage() {
           )}
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.06] pt-4 sm:justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               <Pill tone={progress.met ? "success" : "neutral"}>
                 {progress.met ? <><Check size={10} /> Today's target met</> : `${formatAmount(progress.current, "min")} today`}
               </Pill>
@@ -495,7 +576,7 @@ export function MeditationPage() {
           </div>
 
           <div className="mt-3">
-            <div className="mb-1.5 flex items-center justify-between text-[10.5px] text-white/35">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 text-[10.5px] leading-snug text-white/35">
               <span>Today</span>
               <span>{formatAmount(progress.current, "min")} / {formatAmount(progress.target, "min")}</span>
             </div>
@@ -507,6 +588,31 @@ export function MeditationPage() {
           <ErrorText>{timerError}</ErrorText>
         </div>
       </GlowCard>
+
+      {isAndroidApp() && missingSettings.length ? (
+        <Card className="p-4 sm:p-5">
+          <SectionHeader
+            title="Timer reliability"
+            description="Kivo needs these settings to ring while your phone is locked or the app is closed."
+          />
+          <div className="mt-3 space-y-2">
+            {missingSettings.map((item) => (
+              <div
+                key={item.target}
+                className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5"
+              >
+                <div className="min-w-0 flex-1 basis-[10rem]">
+                  <p className="text-[12.5px] font-medium leading-snug text-white/80">{item.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-4 text-white/45">{item.detail}</p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => void openTimerSetting(item.target)}>
+                  {item.action}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-4 sm:p-5">
         <SectionHeader
@@ -526,7 +632,7 @@ export function MeditationPage() {
             />
           </Field>
         </div>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex flex-wrap justify-end">
           <Button size="sm" variant="secondary" onClick={() => void logPast()}>
             Add past session
           </Button>
@@ -534,7 +640,7 @@ export function MeditationPage() {
         <ErrorText>{error}</ErrorText>
       </Card>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="stat-grid">
         <StatTile label="Total time" value={formatAmount(stats.totalMinutes, "min")} />
         <StatTile label="Average session" value={formatAmount(stats.avgMinutes, "min")} />
         <StatTile label="Days practiced" value={stats.days} />

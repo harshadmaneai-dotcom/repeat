@@ -88,13 +88,13 @@ export function SleepPage() {
         }
       />
 
-      <GlowCard color="#8b8cf7" className="p-5">
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
+      <GlowCard color="#8b8cf7" className="p-4 sm:p-5">
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-[12rem]">
             <p className="flex items-center gap-1.5 text-[11px] text-white/45">
               <Moon size={11} /> Most recent night
             </p>
-            <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
+            <p className="mt-1 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white">
               {last ? formatMinutes(last.minutes) : "—"}
             </p>
             <p className="mt-1.5 text-[11.5px] text-white/40">
@@ -103,14 +103,14 @@ export function SleepPage() {
                 : "Log a bedtime and a wake-up to see a duration."}
             </p>
           </div>
-          <div className="flex gap-4 text-right">
-            <div>
-              <p className="text-[10px] text-white/35">Avg bed</p>
-              <p className="text-[13px] font-medium text-white/80">{stats.avgBedtime}</p>
+          <div className="flex max-w-full flex-wrap gap-x-4 gap-y-2 sm:text-right">
+            <div className="min-w-0">
+              <p className="text-[10px] leading-snug text-white/35">Avg bed</p>
+              <p className="break-words text-[13px] font-medium leading-snug text-white/80">{stats.avgBedtime}</p>
             </div>
-            <div>
-              <p className="text-[10px] text-white/35">Avg wake</p>
-              <p className="text-[13px] font-medium text-white/80">{stats.avgWake}</p>
+            <div className="min-w-0">
+              <p className="text-[10px] leading-snug text-white/35">Avg wake</p>
+              <p className="break-words text-[13px] font-medium leading-snug text-white/80">{stats.avgWake}</p>
             </div>
           </div>
         </div>
@@ -132,7 +132,7 @@ export function SleepPage() {
         </div>
       </GlowCard>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="stat-grid-4">
         <StatTile label="Nights tracked" value={stats.nights} />
         <StatTile label="Average" value={stats.avgMinutes != null ? formatMinutes(stats.avgMinutes) : "—"} />
         <StatTile label="Shortest" value={stats.shortestMinutes != null ? formatMinutes(stats.shortestMinutes) : "—"} />
@@ -183,9 +183,9 @@ export function SleepPage() {
         <div className="mt-3 space-y-1">
           {recentNights.length ? (
             recentNights.map((night) => (
-              <div key={`${night.bed}-${night.wake}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium text-white/80">{relativeDayLabel(night.date)}</p>
+              <div key={`${night.bed}-${night.wake}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2">
+                <div className="min-w-0 flex-1 basis-[9rem]">
+                  <p className="text-[12px] font-medium leading-snug text-white/80">{relativeDayLabel(night.date)}</p>
                   <p className="text-[10.5px] text-white/35">
                     {formatTime(night.bed)} → {formatTime(night.wake)}
                   </p>

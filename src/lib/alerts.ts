@@ -127,38 +127,6 @@ export async function notifyNow(title: string, body: string): Promise<void> {
   }
 }
 
-/** Ask the operating system to show this alert even when the app is closed. */
-export async function scheduleSessionAlert(at: Date, title: string, body: string): Promise<void> {
-  const plugin = await notificationsPlugin();
-  if (!plugin || at.getTime() <= Date.now()) return;
-  try {
-    await plugin.cancel({ notifications: [{ id: ALERT_ID }] });
-    await plugin.schedule({
-      notifications: [
-        {
-          id: ALERT_ID,
-          title,
-          body,
-          channelId: CHANNEL_ID,
-          schedule: { at, allowWhileIdle: true }
-        }
-      ]
-    });
-  } catch {
-    /* scheduling needs the native build; the in-app alarm still runs */
-  }
-}
-
-export async function cancelSessionAlert(): Promise<void> {
-  const plugin = await notificationsPlugin();
-  if (!plugin) return;
-  try {
-    await plugin.cancel({ notifications: [{ id: ALERT_ID }] });
-  } catch {
-    /* nothing to cancel */
-  }
-}
-
 /* ---------- Chime ---------- */
 
 let audio: AudioContext | null = null;

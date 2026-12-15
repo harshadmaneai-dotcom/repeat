@@ -1,5 +1,6 @@
 export type TrackingType = "numeric" | "event" | "duration" | "timer" | "custom" | "moment";
 export type TargetPeriod = "daily" | "weekly";
+export type DisciplineMode = "build" | "quit";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 export type BookStatus = "want" | "reading" | "completed" | "paused";
 export type ActivitySource = "manual" | "quick" | "timer" | "import";
@@ -11,6 +12,8 @@ export interface TargetRevision {
   period: TargetPeriod;
   unit: string;
   daysPerWeek: number | null;
+  /** Stored on the revision so the mode travels with targetHistory during sync. */
+  mode?: DisciplineMode;
 }
 
 export interface Discipline {
@@ -21,6 +24,10 @@ export interface Discipline {
   color: string;
   tracking: TrackingType;
   kind: "builtin" | "custom";
+  /** "build" is the default for existing disciplines. Quit habits only log slips. */
+  mode?: DisciplineMode;
+  /** Local date (YYYY-MM-DD) tracking began. Used by quit habits. */
+  startedOn?: string | null;
   unit: string;
   targetHistory: TargetRevision[];
   enabled: boolean;

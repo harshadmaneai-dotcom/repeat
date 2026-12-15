@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { dateTimeInputValue, parseDateTimeInput } from "../../lib/date";
 import { MEAL_OPTIONS } from "../../lib/display";
 import { deleteActivity, updateActivity } from "../../lib/repo";
-import { formatAmount } from "../../lib/stats";
+import { formatAmount, isQuitDiscipline, quitActionLabel, quitHabitName } from "../../lib/stats";
 import type { Activity, ActivityPatch, Book, Discipline, MealType } from "../../lib/types";
 import { Button } from "../ui/button";
 import { ErrorText, Field, Input, Select, Textarea } from "../ui/field";
@@ -54,6 +54,7 @@ export function ActivityEditorSheet({
   const isTimed = activity.tracking === "duration" || activity.tracking === "timer";
   const isMeal = activity.mealType != null;
   const isReading = activity.bookId != null;
+  const quitting = Boolean(discipline && isQuitDiscipline(discipline));
 
   const save = async () => {
     setError(null);
@@ -111,21 +112,23 @@ export function ActivityEditorSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={discipline?.name ?? "Activity"}
+      title={quitting && discipline ? quitActionLabel(discipline) : discipline?.name ?? "Activity"}
       description={
         book
           ? `Reading · ${book.title}`
-          : activity.tracking === "moment"
-            ? "Moment of the day"
-            : formatAmount(activity.value ?? activity.durationSec ?? 0, activity.unit ?? "")
+          : quitting && discipline
+            ? `Logged ${quitHabitName(discipline)} · edit the time, move it to another day, or delete it`
+            : activity.tracking === "moment"
+              ? "Moment of the day"
+              : formatAmount(activity.value ?? activity.durationSec ?? 0, activity.unit ?? "")
       }
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant={confirmingDelete ? "danger" : "ghost"} size="sm" onClick={remove} disabled={saving}>
             <Trash2 size={14} />
             {confirmingDelete ? "Confirm delete" : "Delete"}
           </Button>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={onClose}>
               Cancel
             </Button>
@@ -166,7 +169,7 @@ export function ActivityEditorSheet({
         ) : null}
 
         {isReading ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="fluid-grid">
             <Field label="Start page">
               <Input type="number" min="1" inputMode="numeric" value={pageStart} onChange={(event) => setPageStart(event.target.value)} />
             </Field>

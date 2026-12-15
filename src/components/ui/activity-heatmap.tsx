@@ -51,9 +51,30 @@ function resolveThemeColor(node: HTMLElement, color: string | undefined) {
   const channels = `hsl(${value})`;
   return value && CSS.supports("color", channels) ? channels : color ?? THEME_PRIMARY;
 }
-const PLOT_HEIGHT = 256;
-const LEFT = 58;
-const BASELINE = 230;
+type Geometry = {
+  left: number;
+  row: number;
+  top: number;
+  baseline: number;
+  plotHeight: number;
+  labelW: number;
+  monthPad: number;
+};
+
+/** The plot uses pixel geometry, so its gutters and rows grow with the rendered text size. */
+function geometryFor(scale: number): Geometry {
+  const s = Math.max(1, Math.min(2, Number.isFinite(scale) ? scale : 1));
+  return {
+    left: Math.round(58 * s),
+    row: Math.round(24 * Math.min(s, 1.45)),
+    top: Math.round(52 * s),
+    baseline: Math.round(230 * s),
+    plotHeight: Math.round(256 * s),
+    labelW: Math.round(48 * s),
+    monthPad: Math.round(24 * s)
+  };
+}
+const BASE_GEOMETRY = geometryFor(1);
 const DATE_LABEL = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const SHORT_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const END_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -95,8 +116,8 @@ function strongestFirst(a: Cell, b: Cell) {
   return b.value - a.value || a.date.localeCompare(b.date);
 }
 
-function arrange(cells: Cell[], width: number, maxCell: number) {
-  const usable = Math.max(7, width - LEFT - 8);
+function arrange(cells: Cell[], width: number, maxCell: number, geo: Geometry = BASE_GEOMETRY) {
+  const usable = Math.max(7, width - geo.left - 8);
   const totalWeeks = (cells.at(-1)?.week ?? 0) + 1;
   const capacity = Math.max(1, Math.floor((usable + 1) / 7));
   const firstWeek = Math.max(0, totalWeeks - capacity);
@@ -121,9 +142,9 @@ function arrange(cells: Cell[], width: number, maxCell: number) {
   const monthRanks = new Map(months.flatMap((month, column) => month.cells.map((cell, rank) => [cell.date, { rank, column }] as const)));
   const maxMonth = Math.max(1, ...months.map((month) => month.cells.length));
   const maxWeekday = Math.max(1, ...weekdays.map((group) => group.length));
-  const edge = Math.max(6, Math.min(maxCell, 16, usable / weeks - 1, (BASELINE - 24) / maxMonth - 0.5));
+  const edge = Math.max(6, Math.min(maxCell, 16, usable / weeks - 1, (geo.baseline - geo.monthPad) / maxMonth - 0.5));
   const weekdayStep = Math.min(edge + 2, (usable - edge) / Math.max(1, maxWeekday - 1));
-  const monthStep = Math.min(edge + 1, (BASELINE - 24) / maxMonth);
+  const monthStep = Math.min(edge + 1, (geo.baseline - geo.monthPad) / maxMonth);
   const calendarStep = usable / weeks;
   const monthColumn = usable / Math.max(1, months.length);
   let total = 0;
@@ -137,18 +158,18 @@ function arrange(cells: Cell[], width: number, maxCell: number) {
   }
   const bestWeekday = weekdays.findIndex((group) => group.length === maxWeekday);
   const bestMonth = months.findIndex((month) => month.cells.length === maxMonth);
-  return { shown, weeks, firstWeek, weekdays, months, weekdayRanks, monthRanks, edge, weekdayStep, monthStep, calendarStep, monthColumn, total, active, longest, current, bestWeekday, bestMonth };
+  return { ...geo, shown, weeks, firstWeek, weekdays, months, weekdayRanks, monthRanks, edge, weekdayStep, monthStep, calendarStep, monthColumn, total, active, longest, current, bestWeekday, bestMonth };
 }
 
-const EMPTY_LAYOUT = arrange([], 660, 10);
+const EMPTY_LAYOUT = arrange([], 660, 10, BASE_GEOMETRY);
 type Layout = typeof EMPTY_LAYOUT;
 
 function position(cell: Cell, view: ActivityHeatmapView, layout: Layout) {
-  const calendar = { x: LEFT + (cell.week - layout.firstWeek) * layout.calendarStep, y: 52 + cell.day * 24 };
+  const calendar = { x: layout.left + (cell.week - layout.firstWeek) * layout.calendarStep, y: layout.top + cell.day * layout.row };
   if (view === "calendar" || cell.value <= 0) return calendar;
-  if (view === "weekdays") return { x: LEFT + (layout.weekdayRanks.get(cell.date) ?? 0) * layout.weekdayStep, y: calendar.y };
+  if (view === "weekdays") return { x: layout.left + (layout.weekdayRanks.get(cell.date) ?? 0) * layout.weekdayStep, y: calendar.y };
   const at = layout.monthRanks.get(cell.date)!;
-  return { x: LEFT + (at.column + 0.5) * layout.monthColumn - layout.edge / 2, y: BASELINE - layout.edge - at.rank * layout.monthStep };
+  return { x: layout.left + (at.column + 0.5) * layout.monthColumn - layout.edge / 2, y: layout.baseline - layout.edge - at.rank * layout.monthStep };
 }
 
 function ViewIcon({ view }: { view: ActivityHeatmapView }) {
@@ -186,6 +207,7 @@ export function ActivityHeatmap({
   const [today, setToday] = React.useState(null as string | null);
   const [internalView, setInternalView] = React.useState(defaultView);
   const [width, setWidth] = React.useState(0);
+  const [textScale, setTextScale] = React.useState(1);
   const [reduced, setReduced] = React.useState(true);
   const [hovered, setHovered] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
@@ -203,7 +225,8 @@ export function ActivityHeatmap({
   const endKey = endDate instanceof Date ? (Number.isNaN(endDate.getTime()) ? null : toKey(endDate)) : endDate ?? today;
   const cells = React.useMemo(() => buildDays(data, days, endKey), [data, days, endKey]);
   const maxCell = Number.isFinite(cellSize) ? Math.max(6, cellSize) : 10;
-  const layout = React.useMemo(() => cells.length ? arrange(cells, width || 660, maxCell) : EMPTY_LAYOUT, [cells, width, maxCell]);
+  const geometry = React.useMemo(() => geometryFor(textScale), [textScale]);
+  const layout = React.useMemo(() => cells.length ? arrange(cells, width || 660, maxCell, geometry) : { ...EMPTY_LAYOUT, ...geometry }, [cells, width, maxCell, geometry]);
   const ready = width > 0 && !!endKey;
   const truncated = layout.shown.length < cells.length;
   const visibleCells = currentView === "calendar" ? layout.shown : layout.shown.filter((cell) => cell.value > 0);
@@ -225,6 +248,18 @@ export function ActivityHeatmap({
     media.addEventListener("change", update);
     document.addEventListener("visibilitychange", visibility);
     return () => { media.removeEventListener("change", update); document.removeEventListener("visibilitychange", visibility); };
+  }, []);
+
+  React.useEffect(() => {
+    const update = () => {
+      const raw = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--text-scale"));
+      setTextScale(Number.isFinite(raw) && raw > 0 ? raw : 1);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-text-scale"] });
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); };
   }, []);
 
   React.useEffect(() => {
@@ -361,18 +396,18 @@ export function ActivityHeatmap({
           {truncated ? `Showing the most recent ${layout.weeks} weeks (${layout.shown.length} of ${cells.length} days). Statistics reflect these days.` : `${rangeLabel}. Each square is one day.`} Use the arrow keys to explore dates.
         </p>
 
-        <div ref={plotRef} role="group" aria-label={`${VIEW_NAMES[currentView]} activity`} aria-describedby={descriptionId} aria-busy={!ready} data-plot className="relative mt-1 w-full overflow-hidden" style={{ height: PLOT_HEIGHT, visibility: ready ? "visible" : "hidden" }}>
+        <div ref={plotRef} role="group" aria-label={`${VIEW_NAMES[currentView]} activity`} aria-describedby={descriptionId} aria-busy={!ready} data-plot className="relative mt-1 w-full overflow-hidden" style={{ height: layout.plotHeight, visibility: ready ? "visible" : "hidden" }}>
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            {WEEKDAYS.map((day, index) => <div key={day} style={{ position: "absolute", left: 0, right: 0, top: 52 + index * 24, height: layout.edge, opacity: currentView === "months" ? 0 : 1, transition: reduced ? "none" : "opacity 180ms" }}>
-              <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-border/50" style={{ left: LEFT }} />
-              {showWeekdays && <span data-weekday-label={index} data-count={layout.weekdays[index]!.length} data-peak={currentView === "weekdays" && index === layout.bestWeekday} className={`absolute inset-y-0 left-0 flex w-[48px] items-center justify-between text-[10px] ${currentView === "weekdays" && index === layout.bestWeekday ? "font-semibold text-foreground" : "text-muted-foreground"}`}><span>{day}</span>{currentView === "weekdays" && <span className="tabular-nums">{layout.weekdays[index]!.length}</span>}</span>}
+            {WEEKDAYS.map((day, index) => <div key={day} style={{ position: "absolute", left: 0, right: 0, top: layout.top + index * layout.row, height: layout.edge, opacity: currentView === "months" ? 0 : 1, transition: reduced ? "none" : "opacity 180ms" }}>
+              <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-border/50" style={{ left: layout.left }} />
+              {showWeekdays && <span data-weekday-label={index} data-count={layout.weekdays[index]!.length} data-peak={currentView === "weekdays" && index === layout.bestWeekday} className={`absolute inset-y-0 left-0 flex items-center justify-between gap-1 text-[10px] leading-tight ${currentView === "weekdays" && index === layout.bestWeekday ? "font-semibold text-foreground" : "text-muted-foreground"}`} style={{ width: layout.labelW }}><span>{day}</span>{currentView === "weekdays" && <span className="tabular-nums">{layout.weekdays[index]!.length}</span>}</span>}
             </div>)}
             {showMonths && layout.months.map((month, index) => {
               const isBar = currentView === "months";
-              const x = isBar ? LEFT + (index + 0.5) * layout.monthColumn : LEFT + (month.firstWeek - layout.firstWeek) * layout.calendarStep;
-              const countY = BASELINE - (month.cells.length ? layout.edge + (month.cells.length - 1) * layout.monthStep : 0) - 17;
+              const x = isBar ? layout.left + (index + 0.5) * layout.monthColumn : layout.left + (month.firstWeek - layout.firstWeek) * layout.calendarStep;
+              const countY = layout.baseline - (month.cells.length ? layout.edge + (month.cells.length - 1) * layout.monthStep : 0) - 17;
               return <React.Fragment key={month.key}>
-                <span data-month-label={month.key} data-count={month.cells.length} data-peak={isBar && index === layout.bestMonth} className={`absolute text-[10px] leading-3 ${isBar && index === layout.bestMonth ? "font-semibold text-foreground" : "text-muted-foreground"}`} style={{ left: x, top: isBar ? BASELINE + 9 : 25, transform: isBar ? "translateX(-50%)" : undefined, opacity: currentView === "weekdays" ? 0 : 1 }}>{month.label}</span>
+                <span data-month-label={month.key} data-count={month.cells.length} data-peak={isBar && index === layout.bestMonth} className={`absolute text-[10px] leading-3 ${isBar && index === layout.bestMonth ? "font-semibold text-foreground" : "text-muted-foreground"}`} style={{ left: x, top: isBar ? layout.baseline + 9 : layout.top - 27, transform: isBar ? "translateX(-50%)" : undefined, opacity: currentView === "weekdays" ? 0 : 1 }}>{month.label}</span>
                 {isBar && <span data-month-count={month.key} className={`absolute text-[10px] leading-3 tabular-nums ${index === layout.bestMonth ? "font-semibold text-foreground" : "text-muted-foreground"}`} style={{ left: x, top: countY, transform: "translateX(-50%)" }}>{month.cells.length}</span>}
               </React.Fragment>;
             })}

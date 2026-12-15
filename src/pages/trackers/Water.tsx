@@ -111,16 +111,16 @@ export function WaterPage() {
         }
       />
 
-      <GlowCard color={water.color} className="p-5">
+      <GlowCard color={water.color} className="p-4 sm:p-5">
         <div className="relative z-10">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
               <IconButton label="Previous day" onClick={() => goToDay(toDateKey(addDays(fromDateKey(selected), -1)))}>
                 <ChevronLeft size={16} />
               </IconButton>
-              <div className="text-center">
-                <p className="text-[12.5px] font-medium text-white/80">{relativeDayLabel(selected)}</p>
-                <p className="text-[10px] text-white/30">{formatDayHeading(selected)}</p>
+              <div className="min-w-0 flex-1 text-center">
+                <p className="break-words text-[12.5px] font-medium leading-snug text-white/80">{relativeDayLabel(selected)}</p>
+                <p className="break-words text-[10px] leading-snug text-white/30">{formatDayHeading(selected)}</p>
               </div>
               <IconButton
                 label="Next day"
@@ -138,12 +138,12 @@ export function WaterPage() {
             ) : null}
           </div>
 
-          <div className="mt-4 flex items-end justify-between gap-3">
-            <div>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-[10rem]">
               <p className="text-[11px] text-white/45">
                 {selected === todayKey() ? "Water today" : "Water that day"}
               </p>
-              <p className="mt-1 text-[34px] font-semibold leading-none tracking-[-0.03em] text-white">
+              <p className="mt-1 break-words text-[34px] font-semibold leading-tight tracking-[-0.03em] text-white">
                 {formatAmount(progress.current, "ml")}
               </p>
               <p className="mt-1.5 text-[11.5px] text-white/40">of {formatAmount(progress.target, "ml")}</p>
@@ -160,7 +160,7 @@ export function WaterPage() {
         </div>
       </GlowCard>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="stat-grid">
         <StatTile label="30-day avg" value={formatAmount(stats.avgDailyMl, "ml")} note="per day" />
         <StatTile label="Best day" value={formatAmount(stats.bestDayMl, "ml")} />
         <StatTile label="30-day total" value={formatAmount(stats.totalMl, "ml")} />
@@ -185,7 +185,7 @@ export function WaterPage() {
               }
             />
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="fluid-grid">
             {presets.map((preset) => (
               <button
                 key={preset.id}
@@ -195,13 +195,14 @@ export function WaterPage() {
               >
                 <Droplets size={16} className="text-[#2ee6b6]/70" />
                 <span className="text-[14px] font-semibold text-white/90">{preset.amountMl} ml</span>
-                <span className="max-w-full truncate text-[9.5px] text-white/35">{preset.label}</span>
+                <span className="max-w-full break-words text-center text-[9.5px] leading-snug text-white/35">{preset.label}</span>
               </button>
             ))}
           </div>
 
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Input
+              className="min-w-0 flex-1 basis-[10rem]"
               type="number"
               min="1"
               inputMode="numeric"
@@ -246,10 +247,10 @@ export function WaterPage() {
       >
         <div className="space-y-2">
           {presets.map((preset) => (
-            <div key={preset.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-medium text-white/85">{preset.label}</p>
-                <p className="text-[11px] text-white/35">{preset.amountMl} ml</p>
+            <div key={preset.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+              <div className="min-w-0 flex-1 basis-[9rem]">
+                <p className="break-words text-[13px] font-medium leading-snug text-white/85">{preset.label}</p>
+                <p className="text-[11px] leading-snug text-white/35">{preset.amountMl} ml</p>
               </div>
               <div className="flex shrink-0">
                 <IconButton label={`Edit ${preset.label}`} onClick={() => setPresetForm({ id: preset.id, label: preset.label, amount: String(preset.amountMl) })}>
@@ -265,7 +266,7 @@ export function WaterPage() {
 
         <div className="mt-5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
           <p className="text-[12.5px] font-medium text-white/70">{presetForm.id ? "Edit cup" : "New cup"}</p>
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="fluid-grid">
             <Field label="Name">
               <Input value={presetForm.label} placeholder="Small glass" onChange={(event) => setPresetForm({ ...presetForm, label: event.target.value })} />
             </Field>
@@ -273,7 +274,7 @@ export function WaterPage() {
               <Input type="number" min="1" inputMode="numeric" value={presetForm.amount} placeholder="150" onChange={(event) => setPresetForm({ ...presetForm, amount: event.target.value })} />
             </Field>
           </div>
-          <div className="mt-3 flex justify-end gap-2">
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
             {presetForm.id ? (
               <Button variant="ghost" size="sm" onClick={() => setPresetForm({ label: "", amount: "" })}>
                 Cancel edit

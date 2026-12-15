@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowUpRight, Flame } from "lucide-react";
 import { db } from "../lib/db";
-import { lastNDays, todayKey } from "../lib/date";
+import { addDays } from "date-fns";
+import { fromDateKey, lastNDays, toDateKey, todayKey } from "../lib/date";
 import { disciplinePath, withoutSleepCompanion } from "../lib/nav";
 import {
   consistencyForRange,
@@ -11,9 +12,13 @@ import {
   formatAmount,
   generalStats,
   groupByDate,
+  isQuitDiscipline,
   mealStats,
   measureOf,
   progressForDate,
+  quitDayStatus,
+  quitStartKey,
+  quitStats,
   readingStats,
   sleepStats,
   streakFor,
@@ -49,11 +54,20 @@ export function StatsPage() {
   );
   const general = generalStats(enabled, grouped, activities, from, today, today, weekStartsOn);
   const selected = filter === "all" ? null : enabled.find((discipline) => discipline.id === filter) ?? null;
-  const heatmapData = useMemo(
-    () => dailySeries(activities, from, today, selected?.id).filter((point) => point.value > 0),
-    [activities, from, today, selected?.id]
-  );
-  const heatUnit = selected ? selected.unit : "entries";
+  const heatmapData = useMemo(() => {
+    if (selected && isQuitDiscipline(selected)) {
+      const start = quitStartKey(selected);
+      let cursor = from < start ? start : from;
+      const points: { date: string; value: number }[] = [];
+      while (cursor <= today) {
+        if (quitDayStatus(selected, grouped, cursor, today) === "success") points.push({ date: cursor, value: 1 });
+        cursor = toDateKey(addDays(fromDateKey(cursor), 1));
+      }
+      return points;
+    }
+    return dailySeries(activities, from, today, selected?.id).filter((point) => point.value > 0);
+  }, [activities, from, today, selected, grouped]);
+  const heatUnit = selected ? (isQuitDiscipline(selected) ? "clean day" : selected.unit) : "entries";
   const booksCompleted = books.filter((book) => book.status === "completed").length;
   const sleepActivities = activities.filter((activity) => activity.disciplineId === "sleep");
   const wakeActivities = activities.filter((activity) => activity.disciplineId === "wake");
@@ -79,7 +93,7 @@ export function StatsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="stat-grid-4">
         <StatTile label="Active days" value={general.activeDays} note={`of ${days}`} />
         <StatTile label="Current streak" value={`${general.streak} ${general.streak === 1 ? "day" : "days"}`} color="#b98cff" />
         <StatTile label="Avg consistency" value={`${general.consistencyPct}%`} />
@@ -93,7 +107,7 @@ export function StatsPage() {
             description="Paired bedtimes and wake-ups. A bedtime after midnight belongs to the night that follows."
             action={<Pill>{sleep.nights} nights</Pill>}
           />
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="stat-grid-4 mt-3">
             <StatTile label="Average" value={sleep.avgMinutes != null ? formatMinutes(sleep.avgMinutes) : "—"} />
             <StatTile label="Bedtime" value={sleep.avgBedtime} />
             <StatTile label="Wake up" value={sleep.avgWake} />
@@ -107,7 +121,7 @@ export function StatsPage() {
           <SectionHeader title="Consistency heatmap" description="One square per day. Switch to weekdays or months for another cut." />
           <select
             aria-label="Filter heatmap by discipline"
-            className="field max-w-[11rem] py-1.5 text-[12px]"
+            className="field w-full py-1.5 text-[12px] sm:w-auto sm:max-w-[13rem]"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           >
@@ -140,7 +154,15 @@ export function StatsPage() {
             const todayProgress = progressForDate(discipline, grouped, today, weekStartsOn);
             const metrics: { label: string; value: string | number }[] = [];
 
-            if (discipline.id === "water") {
+            const quitting = isQuitDiscipline(discipline);
+            const quit = quitting ? quitStats(discipline, grouped, today) : null;
+
+            if (quit) {
+              metrics.push({ label: "Current run", value: `${quit.streak} ${quit.streak === 1 ? "day" : "days"}` });
+              metrics.push({ label: "Best run", value: `${quit.bestStreak} ${quit.bestStreak === 1 ? "day" : "days"}` });
+              metrics.push({ label: "Clean days", value: quit.cleanDays });
+              metrics.push({ label: "Logs", value: quit.slips });
+            } else if (discipline.id === "water") {
               const water = waterStats(own, days);
               metrics.push({ label: "Avg / day", value: formatAmount(water.avgDailyMl, "ml") });
               metrics.push({ label: "Best day", value: formatAmount(water.bestDayMl, "ml") });
@@ -174,14 +196,14 @@ export function StatsPage() {
 
             return (
               <Card key={discipline.id} className="flex flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 basis-[9rem] items-center gap-2">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${discipline.color}1a`, color: discipline.color }}>
                       <DisciplineIcon name={discipline.icon} size={14} />
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-white/85">{discipline.name}</p>
-                      <p className="truncate text-[10px] text-white/30">{todayProgress.targetLabel}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-[13px] font-medium leading-snug text-white/85">{discipline.name}</p>
+                      <p className="break-words text-[10px] leading-snug text-white/30">{todayProgress.targetLabel}</p>
                     </div>
                   </div>
                   <Pill tone={consistency.pct >= 70 ? "success" : consistency.pct >= 40 ? "warning" : "neutral"}>{consistency.pct}%</Pill>
@@ -189,25 +211,27 @@ export function StatsPage() {
 
                 <div className="mt-3">
                   <Progress value={consistency.pct} color={discipline.color} height={4} />
-                  <div className="mt-1.5 flex items-center justify-between text-[10px] text-white/30">
-                    <span>{consistency.met} of {consistency.total} targets met</span>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] leading-snug text-white/30">
+                    <span>{consistency.met} of {consistency.total} {quitting ? "finished days clean" : "targets met"}</span>
                     <span className={cn("flex items-center gap-1", streak.count > 0 && "text-white/50")}>
                       <Flame size={10} /> {streak.count} {streak.unit === "week" ? "wk" : "d"}
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
+                <div className="metric-grid mt-3 border-t border-white/[0.06] pt-3">
                   {metrics.map((metric) => (
                     <div key={metric.label} className="min-w-0">
-                      <p className="truncate text-[9.5px] text-white/35">{metric.label}</p>
-                      <p className="mt-0.5 truncate text-[11.5px] font-medium text-white/75" title={String(metric.value)}>{metric.value}</p>
+                      <p className="break-words text-[9.5px] leading-snug text-white/35">{metric.label}</p>
+                      <p className="mt-0.5 break-words text-[11.5px] font-medium leading-snug text-white/75">{metric.value}</p>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-white/25">{formatAmount(todayProgress.current, todayProgress.unit)} today</span>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 break-words text-[10px] leading-snug text-white/25">
+                    {quit ? (quit.todayStatus === "logged" ? "Logged today" : "Today · In progress") : `${formatAmount(todayProgress.current, todayProgress.unit)} today`}
+                  </span>
                   <Link to={disciplinePath(discipline.id)} className="inline-flex items-center gap-1 text-[10.5px] text-white/40 transition-colors hover:text-white">
                     Open <ArrowUpRight size={11} />
                   </Link>

@@ -1,4 +1,7 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
+import { App as NativeApp } from "@capacitor/app";
 import { AppShell } from "./components/layout/AppShell";
 import { TodayPage } from "./pages/Today";
 import { CalendarPage } from "./pages/Calendar";
@@ -29,8 +32,29 @@ function BootScreen() {
   );
 }
 
+/** Opens the meditation page when the timer notification is tapped. */
+function useTimerDeepLink() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const open = (url?: string | null) => {
+      if (url && url.includes("meditation")) navigate("/meditation", { replace: true });
+    };
+    void NativeApp.getLaunchUrl()
+      .then((result) => open(result?.url))
+      .catch(() => undefined);
+    let remove: (() => void) | null = null;
+    void NativeApp.addListener("appUrlOpen", (event) => open(event.url)).then((handle) => {
+      remove = () => void handle.remove();
+    });
+    return () => remove?.();
+  }, [navigate]);
+}
+
 export default function App() {
   const { status } = useSession();
+  useTimerDeepLink();
 
   if (status === "loading") return <BootScreen />;
   if (status === "needs-auth") return <AuthPage />;

@@ -43,7 +43,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {toast
         ? createPortal(
-            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] z-40 flex justify-center px-4 lg:bottom-6">
+            <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+var(--bottom-nav-height,4.75rem)+0.75rem)] z-40 flex justify-center px-4 lg:bottom-6">
               <button
                 type="button"
                 onClick={() => setToast(null)}

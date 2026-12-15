@@ -1,6 +1,7 @@
 import { db, recordTombstone, stampSetting } from "./db";
 import { isoToLocalDate, nowIso, todayKey } from "./date";
 import { newId } from "./utils";
+import { disciplineMode } from "./stats";
 import {
   ValidationError,
   validateActivityInput,
@@ -16,6 +17,7 @@ import type {
   BookStatus,
   Chapter,
   Discipline,
+  DisciplineMode,
   NewActivity,
   TargetPeriod,
   TrackingType,
@@ -179,28 +181,34 @@ export interface DisciplineFormValues {
   amount: number;
   period: TargetPeriod;
   daysPerWeek: number | null;
+  mode?: DisciplineMode;
 }
 
 export async function createDiscipline(values: DisciplineFormValues): Promise<Discipline> {
   const clean = validateDisciplineInput(values);
   const all = await db.disciplines.toArray();
   const now = nowIso();
+  const today = todayKey();
+  const quitting = clean.mode === "quit";
   const row: Discipline = {
     id: newId(),
     name: clean.name,
     description: values.description.trim(),
     icon: values.icon,
     color: values.color,
-    tracking: clean.tracking,
+    tracking: quitting ? "event" : clean.tracking,
     kind: "custom",
-    unit: clean.unit,
+    mode: quitting ? "quit" : "build",
+    startedOn: quitting ? today : null,
+    unit: quitting ? "log" : clean.unit,
     targetHistory: [
       {
-        effectiveFrom: todayKey(),
-        amount: clean.amount,
-        period: clean.period,
-        unit: clean.unit,
-        daysPerWeek: clean.daysPerWeek
+        effectiveFrom: today,
+        amount: quitting ? 1 : clean.amount,
+        period: quitting ? "daily" : clean.period,
+        unit: quitting ? "log" : clean.unit,
+        daysPerWeek: quitting ? null : clean.daysPerWeek,
+        ...(quitting ? { mode: "quit" as const } : {})
       }
     ],
     enabled: true,
@@ -217,6 +225,20 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
   const existing = await db.disciplines.get(id);
   if (!existing) throw new ValidationError("That discipline was not found.");
   const clean = validateDisciplineInput(values);
+  // Mode is chosen at creation. A quit habit keeps its log-only shape when edited.
+  if (disciplineMode(existing) === "quit") {
+    const next: Discipline = {
+      ...existing,
+      mode: "quit",
+      name: clean.name,
+      description: values.description.trim(),
+      icon: values.icon,
+      color: values.color,
+      updatedAt: nowIso()
+    };
+    await db.disciplines.put(next);
+    return next;
+  }
   const latest = existing.targetHistory[existing.targetHistory.length - 1];
   const targetChanged =
     !latest ||

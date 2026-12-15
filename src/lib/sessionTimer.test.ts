@@ -5,7 +5,8 @@ import {
   sessionFinished,
   sessionNeedsAlert,
   sessionRemainingMs,
-  sessionRingProgress
+  sessionRingProgress,
+  timerPlan
 } from "./sessionTimer";
 
 const running = (elapsedMs: number, alertedAt: string | null = null) => ({
@@ -69,5 +70,45 @@ describe("session countdown", () => {
     expect(describeLength(1200)).toBe("20 min");
     expect(describeLength(10)).toBe("10 sec");
     expect(describeLength(90)).toBe("1 min 30 sec");
+  });
+});
+
+describe("notification and alarm plan", () => {
+  const endsAt = 1_000_000;
+
+  it("shows the countdown and arms one alarm while running", () => {
+    expect(timerPlan({ present: true, state: "running", remainingMs: 60_000, endsAtMs: endsAt, alerts: true })).toEqual({
+      countdown: true,
+      paused: false,
+      alarm: true,
+      endsAtMs: endsAt,
+      remainingMs: 60_000
+    });
+  });
+
+  it("keeps the countdown but drops the alarm while paused", () => {
+    expect(timerPlan({ present: true, state: "paused", remainingMs: 42_000, endsAtMs: endsAt, alerts: true })).toEqual({
+      countdown: true,
+      paused: true,
+      alarm: false,
+      endsAtMs: null,
+      remainingMs: 42_000
+    });
+  });
+
+  it("arms no alarm when sound and vibration are off", () => {
+    expect(timerPlan({ present: true, state: "running", remainingMs: 60_000, endsAtMs: endsAt, alerts: false }).alarm).toBe(false);
+  });
+
+  it("clears everything when there is no timer, no length, or no time left", () => {
+    expect(timerPlan({ present: false, state: "running", remainingMs: null, endsAtMs: null, alerts: true })).toEqual({
+      countdown: false,
+      paused: false,
+      alarm: false,
+      endsAtMs: null,
+      remainingMs: 0
+    });
+    expect(timerPlan({ present: true, state: "running", remainingMs: null, endsAtMs: null, alerts: true }).countdown).toBe(false);
+    expect(timerPlan({ present: true, state: "running", remainingMs: 0, endsAtMs: endsAt, alerts: true }).alarm).toBe(false);
   });
 });

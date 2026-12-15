@@ -16,9 +16,13 @@ export const MEAL_OPTIONS: { value: MealType; label: string }[] = [
   { value: "snack", label: "Snack" }
 ];
 
-export function activityTitle(activity: Activity, disciplineName: string, bookTitle?: string): string {
+export function activityTitle(activity: Activity, disciplineName: string, bookTitle?: string, quit = false): string {
   if (activity.mealType) return MEAL_LABELS[activity.mealType];
   if (activity.bookId) return bookTitle ?? "Reading session";
+  if (quit) {
+    const habit = disciplineName.replace(/^quit\s+/i, "").trim() || disciplineName;
+    return `Logged ${habit.charAt(0).toLowerCase()}${habit.slice(1)}`;
+  }
   if (activity.tracking === "timer") return `${disciplineName} session`;
   if (activity.tracking === "duration") return activity.note?.trim() || disciplineName;
   return disciplineName;

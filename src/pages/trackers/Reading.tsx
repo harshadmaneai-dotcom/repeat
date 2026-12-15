@@ -185,12 +185,12 @@ export function ReadingPage() {
         }
       />
 
-      <GlowCard color={reading.color} className="p-5">
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
+      <GlowCard color={reading.color} className="p-4 sm:p-5">
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-[12rem]">
             <p className="text-[11px] text-white/45">Read today</p>
-            <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
-              {formatAmount(progress.current, "pages")}<span className="text-[14px] font-normal text-white/35"> of {formatAmount(progress.target, "pages")}</span>
+            <p className="mt-1 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white">
+              {formatAmount(progress.current, "pages")}<span className="whitespace-nowrap text-[14px] font-normal leading-snug text-white/35"> of {formatAmount(progress.target, "pages")}</span>
             </p>
             <p className="mt-1.5 text-[11.5px] text-white/40">
               {streak.count}-day streak · {consistency.pct}% consistent over 30 days
@@ -214,7 +214,7 @@ export function ReadingPage() {
                   key={book.id}
                   type="button"
                   onClick={() => openBook(book)}
-                  className="group flex gap-3 rounded-[22px] border border-white/[0.07] bg-[#1b1b1e] p-3.5 text-left transition-all hover:border-[#4d8df7]/25 hover:bg-[#1d1f25] active:scale-[0.995]"
+                  className="group flex w-full min-w-0 items-start gap-3 rounded-[22px] border border-white/[0.07] bg-[#1b1b1e] p-3.5 text-left transition-all hover:border-[#4d8df7]/25 hover:bg-[#1d1f25] active:scale-[0.995]"
                 >
                   <div className="flex h-[74px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#4d8df7]/10 text-[#8db8ff]">
                     {book.coverUrl ? (
@@ -224,10 +224,10 @@ export function ReadingPage() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-[13.5px] font-medium text-white/90">{book.title}</p>
-                        <p className="mt-0.5 truncate text-[10.5px] text-white/35">{book.author || "Unknown author"}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1.5">
+                      <div className="min-w-0 flex-1 basis-[9rem]">
+                        <p className="break-words text-[13.5px] font-medium leading-snug text-white/90">{book.title}</p>
+                        <p className="mt-0.5 break-words text-[10.5px] leading-snug text-white/35">{book.author || "Unknown author"}</p>
                       </div>
                       <Pill tone={book.status === "completed" ? "success" : book.status === "reading" ? "accent" : "neutral"} className="shrink-0">
                         {STATUS_LABELS[book.status]}
@@ -235,7 +235,7 @@ export function ReadingPage() {
                     </div>
                     <div className="mt-3">
                       <Progress value={pct} color="#4d8df7" height={4} />
-                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-white/30">
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 text-[10px] leading-snug text-white/30">
                         <span>{book.currentPage} / {book.totalPages} pages</span>
                         <span>{pct}%</span>
                       </div>
@@ -259,7 +259,7 @@ export function ReadingPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="stat-grid">
         <StatTile label="Pages · 30 days" value={formatAmount(stats.pages, "pages")} />
         <StatTile label="Sessions" value={stats.sessions} note={`${stats.days} active days`} />
         <StatTile label="Books finished" value={booksCompleted} />
@@ -278,9 +278,9 @@ export function ReadingPage() {
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           {readingDays.length ? readingDays.map((key) => (
             <div key={key}>
-              <div className="mb-1 flex items-center justify-between">
-                <p className="text-[10.5px] font-medium text-white/40">{relativeDayLabel(key)}</p>
-                <p className="text-[10px] text-white/25">{formatShortDate(key)}</p>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
+                <p className="text-[10.5px] font-medium leading-snug text-white/40">{relativeDayLabel(key)}</p>
+                <p className="text-[10px] leading-snug text-white/25">{formatShortDate(key)}</p>
               </div>
               <DayTimeline
                 activities={grouped.get(key) ?? []}
@@ -303,7 +303,7 @@ export function ReadingPage() {
         title="Add a book"
         description="Only the title and page count are required."
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setAddOpen(false)}>Cancel</Button>
             <Button size="sm" onClick={() => void addBook()}>Add book</Button>
           </div>
@@ -316,7 +316,7 @@ export function ReadingPage() {
           <Field label="Author (optional)">
             <Input value={bookForm.author} placeholder="Author" onChange={(event) => setBookForm({ ...bookForm, author: event.target.value })} />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="fluid-grid">
             <Field label="Total pages">
               <Input type="number" min="1" inputMode="numeric" value={bookForm.totalPages} placeholder="320" onChange={(event) => setBookForm({ ...bookForm, totalPages: event.target.value })} />
             </Field>
@@ -343,7 +343,7 @@ export function ReadingPage() {
           description={selectedBook.author || "Unknown author"}
           wide
           footer={
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Button variant="ghost" size="sm" onClick={() => void removeBook(selectedBook)}>
                 <Trash2 size={14} /> Delete book
               </Button>
@@ -352,14 +352,14 @@ export function ReadingPage() {
           }
         >
           <div className="space-y-5">
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <div className="flex h-[104px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#4d8df7]/10 text-[#8db8ff]">
                 {selectedBook.coverUrl ? <img src={selectedBook.coverUrl} alt="" className="h-full w-full object-cover" /> : <BookOpen size={24} />}
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[11rem]">
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
-                    className="max-w-[10rem]"
+                    className="w-full min-w-0 sm:max-w-[12rem]"
                     value={selectedBook.status}
                     onChange={(event) => void changeStatus(selectedBook, event.target.value as BookStatus)}
                   >
@@ -384,9 +384,9 @@ export function ReadingPage() {
               {chapters.length ? (
                 <div className="mt-2 space-y-1.5">
                   {chapters.map((chapter) => (
-                    <div key={chapter.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-[12px] text-white/75">{chapter.title}</p>
+                    <div key={chapter.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2">
+                      <div className="min-w-0 flex-1 basis-[9rem]">
+                        <p className="break-words text-[12px] leading-snug text-white/75">{chapter.title}</p>
                         {chapter.startPage != null ? (
                           <p className="text-[10px] text-white/30">p. {chapter.startPage}{chapter.endPage != null ? `–${chapter.endPage}` : ""}</p>
                         ) : null}
@@ -400,11 +400,11 @@ export function ReadingPage() {
               ) : (
                 <p className="mt-2 text-[11.5px] text-white/30">No chapters yet. You can log sessions without them.</p>
               )}
-              <div className="mt-2 grid grid-cols-[1.4fr_0.6fr_0.6fr_auto] gap-2">
-                <Input placeholder="Chapter title" value={chapterForm.title} onChange={(event) => setChapterForm({ ...chapterForm, title: event.target.value })} />
-                <Input type="number" placeholder="From" value={chapterForm.startPage} onChange={(event) => setChapterForm({ ...chapterForm, startPage: event.target.value })} />
-                <Input type="number" placeholder="To" value={chapterForm.endPage} onChange={(event) => setChapterForm({ ...chapterForm, endPage: event.target.value })} />
-                <Button size="sm" variant="secondary" onClick={() => void saveChapter()}>Add</Button>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_auto]">
+                <Input className="col-span-2 sm:col-span-1" placeholder="Chapter title" value={chapterForm.title} onChange={(event) => setChapterForm({ ...chapterForm, title: event.target.value })} />
+                <Input type="number" inputMode="numeric" placeholder="From" value={chapterForm.startPage} onChange={(event) => setChapterForm({ ...chapterForm, startPage: event.target.value })} />
+                <Input type="number" inputMode="numeric" placeholder="To" value={chapterForm.endPage} onChange={(event) => setChapterForm({ ...chapterForm, endPage: event.target.value })} />
+                <Button size="sm" variant="secondary" className="col-span-2 sm:col-span-1" onClick={() => void saveChapter()}>Add</Button>
               </div>
             </div>
 
@@ -426,12 +426,12 @@ export function ReadingPage() {
                     label="Session time"
                   />
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="fluid-grid">
                   <Field label="Start page">
-                    <Input type="number" min="1" value={sessionForm.pageStart} onChange={(event) => setSessionForm({ ...sessionForm, pageStart: event.target.value })} />
+                    <Input type="number" inputMode="numeric" min="1" value={sessionForm.pageStart} onChange={(event) => setSessionForm({ ...sessionForm, pageStart: event.target.value })} />
                   </Field>
                   <Field label="End page">
-                    <Input type="number" min="1" value={sessionForm.pageEnd} onChange={(event) => setSessionForm({ ...sessionForm, pageEnd: event.target.value })} />
+                    <Input type="number" inputMode="numeric" min="1" value={sessionForm.pageEnd} onChange={(event) => setSessionForm({ ...sessionForm, pageEnd: event.target.value })} />
                   </Field>
                 </div>
                 <Field label="Duration (minutes, optional)">
@@ -441,8 +441,8 @@ export function ReadingPage() {
               <Field label="Notes (optional)" className="mt-3">
                 <Textarea value={sessionForm.note} placeholder="A line about this session" onChange={(event) => setSessionForm({ ...sessionForm, note: event.target.value })} />
               </Field>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <p className="text-[11px] text-white/30">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[11px] leading-snug text-white/30">
                   {sessionForm.pageStart && sessionForm.pageEnd
                     ? `${Math.max(0, Number(sessionForm.pageEnd) - Number(sessionForm.pageStart))} pages`
                     : "Set a page range"}
@@ -456,7 +456,7 @@ export function ReadingPage() {
 
             <div>
               <SectionHeader title="Sessions for this book" description="Tap a session to edit or delete it." />
-              <div className="mt-2 max-h-[16rem] overflow-y-auto pr-1">
+              <div className="mt-2">
                 <DayTimeline
                   activities={bookSessions}
                   disciplinesById={disciplinesById}

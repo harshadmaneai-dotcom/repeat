@@ -79,7 +79,7 @@ export function AuthPage() {
         </div>
 
         <Card className="p-5">
-          <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-black/25 p-1">
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-black/25 p-1 large-text:grid-cols-1">
             {(["signin", "signup"] as const).map((value) => (
               <button
                 key={value}
@@ -90,7 +90,7 @@ export function AuthPage() {
                   setNotice(null);
                 }}
                 className={cn(
-                  "rounded-xl py-2 text-[12.5px] font-medium transition-colors",
+                  "rounded-xl px-2 py-2 text-[12.5px] font-medium leading-snug transition-colors",
                   mode === value ? "bg-white/[0.09] text-white" : "text-white/40 hover:text-white/70"
                 )}
               >

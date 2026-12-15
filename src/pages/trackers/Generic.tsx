@@ -7,7 +7,7 @@ import { formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel
 import { successFeedback, tapFeedback } from "../../lib/alerts";
 import { useLogWhen } from "../../lib/useLogWhen";
 import { createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
-import { formatAmount, groupByDate, measureOf, progressForDate, streakFor } from "../../lib/stats";
+import { formatAmount, groupByDate, isQuitDiscipline, measureOf, progressForDate, quitActionLabel, quitHabitName, quitRunLabel, quitStats, streakFor } from "../../lib/stats";
 import type { Activity } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
@@ -41,6 +41,9 @@ export function DisciplineTrackerPage() {
   const grouped = useMemo(() => groupByDate(activities), [activities]);
   const disciplinesById = useMemo(() => (discipline ? new Map([[discipline.id, discipline]]) : new Map()), [discipline]);
   const progress = discipline ? progressForDate(discipline, grouped, today, weekStartsOn) : null;
+  const quitting = discipline ? isQuitDiscipline(discipline) : false;
+  const quit = discipline && quitting ? quitStats(discipline, grouped, today) : null;
+  const habit = discipline && quitting ? quitHabitName(discipline) : "";
   const streak = discipline ? streakFor(discipline, grouped, today, weekStartsOn) : { count: 0, unit: "day" as const };
   const recentKeys = lastNDays(30);
   const historyDays = [...grouped.keys()].filter((key) => key < today && key >= recentKeys[0]!).sort((a, b) => b.localeCompare(a)).slice(0, 7);
@@ -61,21 +64,23 @@ export function DisciplineTrackerPage() {
     setBusy(true);
     setError(null);
     try {
-      const value =
-        discipline.tracking === "numeric" || discipline.tracking === "custom"
+      const logOnly = isQuitDiscipline(discipline);
+      const value = logOnly
+        ? 1
+        : discipline.tracking === "numeric" || discipline.tracking === "custom"
           ? Number(amount)
           : discipline.tracking === "event" || discipline.tracking === "moment"
             ? 1
             : null;
       if (value != null && (!Number.isFinite(value) || value <= 0)) throw new Error("Enter an amount greater than zero.");
-      const durationSec = discipline.tracking === "duration" && minutes ? Math.round(Number(minutes) * 60) : null;
-      if (discipline.tracking === "duration" && !durationSec) throw new Error("Enter how many minutes this took.");
+      const durationSec = !logOnly && discipline.tracking === "duration" && minutes ? Math.round(Number(minutes) * 60) : null;
+      if (!logOnly && discipline.tracking === "duration" && !durationSec) throw new Error("Enter how many minutes this took.");
       await createActivity({
         disciplineId: discipline.id,
         occurredAt: when.at(),
         value,
         durationSec,
-        unit: discipline.unit,
+        unit: logOnly ? "log" : discipline.unit,
         note: note.trim() || null,
         source: "manual"
       });
@@ -84,7 +89,7 @@ export function DisciplineTrackerPage() {
       setAmount("");
       setMinutes("");
       setNote("");
-      toast("Logged");
+      toast(logOnly ? `Logged · ${quitHabitName(discipline)}` : "Logged");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not log that activity.");
     } finally {
@@ -141,35 +146,64 @@ export function DisciplineTrackerPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Discipline"
+        eyebrow={quitting ? "Quit a habit" : "Discipline"}
         title={discipline.name}
         description={discipline.description}
-        action={<Pill>{progress.targetLabel}</Pill>}
+        action={<Pill tone={quitting ? "warning" : "neutral"}>{quitting ? "Only log when it happens" : progress.targetLabel}</Pill>}
       />
 
-      <GlowCard color={discipline.color} className="p-5">
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] text-white/45">
-              {progress.period === "daily" ? "Today" : "This week"}
+      <GlowCard color={discipline.color} className="p-4 sm:p-5">
+        {quit ? (
+          <>
+            <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-[12rem]">
+                <p className="text-[11px] text-white/45">
+                  {quit.todayStatus === "logged" ? "Today · logged" : "Today · in progress"}
+                </p>
+                <p className="mt-1 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white">
+                  {quitRunLabel(quit.streak, habit)}
+                </p>
+                <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/40">
+                  {quit.todayStatus === "logged"
+                    ? `Best run so far · ${quitRunLabel(quit.bestStreak, habit)}`
+                    : `A finished day with no log counts as clean · best ${quitRunLabel(quit.bestStreak, habit)}`}
+                </p>
+              </div>
+              <Pill tone={quit.todayStatus === "logged" ? "warning" : "neutral"}>
+                {quit.todayStatus === "logged" ? "Logged today" : "In progress"}
+              </Pill>
+            </div>
+            <Progress value={quit.cleanPct} color={discipline.color} className="relative z-10 mt-4" height={6} />
+            <p className="relative z-10 mt-2 text-[10.5px] text-white/35">
+              {quit.cleanDays} clean {quit.cleanDays === 1 ? "day" : "days"} · {quit.slips} {quit.slips === 1 ? "log" : "logs"} · {quit.cleanPct}% of finished days clean
             </p>
-            <p className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white">
-              {isMoment ? (
-                progress.met ? "Logged" : "Not yet"
-              ) : (
-                <>
-                  {formatAmount(progress.current, progress.unit)}
-                  <span className="text-[14px] font-normal text-white/35"> of {formatAmount(progress.target, progress.unit)}</span>
-                </>
-              )}
-            </p>
-            <p className="mt-1.5 text-[11.5px] text-white/40">{streak.count}-{streak.unit === "week" ? "week" : "day"} streak</p>
-          </div>
-          <Pill tone={progress.met ? "success" : "neutral"}>
-            {progress.met ? <><Check size={10} /> Target met</> : `${progress.pct}%`}
-          </Pill>
-        </div>
-        <Progress value={progress.pct} color={discipline.color} className="relative z-10 mt-4" height={6} />
+          </>
+        ) : (
+          <>
+            <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-[12rem]">
+                <p className="text-[11px] text-white/45">
+                  {progress.period === "daily" ? "Today" : "This week"}
+                </p>
+                <p className="mt-1 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white">
+                  {isMoment ? (
+                    progress.met ? "Logged" : "Not yet"
+                  ) : (
+                    <>
+                      {formatAmount(progress.current, progress.unit)}
+                      <span className="whitespace-nowrap text-[14px] font-normal text-white/35"> of {formatAmount(progress.target, progress.unit)}</span>
+                    </>
+                  )}
+                </p>
+                <p className="mt-1.5 text-[11.5px] text-white/40">{streak.count}-{streak.unit === "week" ? "week" : "day"} streak</p>
+              </div>
+              <Pill tone={progress.met ? "success" : "neutral"}>
+                {progress.met ? <><Check size={10} /> Target met</> : `${progress.pct}%`}
+              </Pill>
+            </div>
+            <Progress value={progress.pct} color={discipline.color} className="relative z-10 mt-4" height={6} />
+          </>
+        )}
       </GlowCard>
 
       {isTimer ? (
@@ -200,6 +234,30 @@ export function DisciplineTrackerPage() {
             </>
           )}
           <ErrorText>{error}</ErrorText>
+        </Card>
+      ) : quit ? (
+        <Card className="p-4 sm:p-5">
+          <SectionHeader
+            title={quitActionLabel(discipline)}
+            description="Only log it when it actually happens. A finished day with no log counts as clean automatically."
+          />
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <WhenField value={when.value} onChange={when.setValue} label="When did it happen" />
+            </div>
+            <Field label="Note (optional)" className="sm:col-span-2">
+              <Input value={note} placeholder={`What happened with ${habit}?`} onChange={(event) => setNote(event.target.value)} />
+            </Field>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 text-[10.5px] leading-relaxed text-white/35">
+              Logging today breaks the current run. You can add or correct a past log at any time.
+            </p>
+            <Button onClick={() => void log()} disabled={busy}>
+              <Plus size={14} /> {busy ? "Saving…" : quitActionLabel(discipline)}
+            </Button>
+          </div>
+          {error ? <ErrorText>{error}</ErrorText> : null}
         </Card>
       ) : (
         <Card className="p-4 sm:p-5">
@@ -240,23 +298,36 @@ export function DisciplineTrackerPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
-        <StatTile label="30-day total" value={formatAmount(totalMeasure, discipline.unit)} />
-        <StatTile label="Active days" value={activeDays} />
-        <StatTile label="Avg per active day" value={formatAmount(activeDays ? totalMeasure / activeDays : 0, discipline.unit)} />
-      </div>
+      {quit ? (
+        <div className="stat-grid">
+          <StatTile label="Current run" value={`${quit.streak} ${quit.streak === 1 ? "day" : "days"}`} />
+          <StatTile label="Best run" value={`${quit.bestStreak} ${quit.bestStreak === 1 ? "day" : "days"}`} />
+          <StatTile label="Clean days" value={quit.cleanDays} />
+          <StatTile label="Logs" value={quit.slips} />
+        </div>
+      ) : (
+        <div className="stat-grid">
+          <StatTile label="30-day total" value={formatAmount(totalMeasure, discipline.unit)} />
+          <StatTile label="Active days" value={activeDays} />
+          <StatTile label="Avg per active day" value={formatAmount(activeDays ? totalMeasure / activeDays : 0, discipline.unit)} />
+        </div>
+      )}
 
       <Card className="p-4 sm:p-5">
-        <SectionHeader title="History" description="Every record is editable and part of the unified calendar." action={<Pill>{activities.length} entries</Pill>} />
+        <SectionHeader
+          title={quitting ? "Log history" : "History"}
+          description={quitting ? "Logs are editable. Days with no log count as clean days after they end." : "Every record is editable and part of the unified calendar."}
+          action={<Pill>{activities.length} {quitting ? (activities.length === 1 ? "log" : "logs") : activities.length === 1 ? "entry" : "entries"}</Pill>}
+        />
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
-            <p className="mb-1 text-[10.5px] font-medium text-white/40">Today · {formatShortDate(today)}</p>
+            <p className="mb-1 text-[10.5px] font-medium leading-snug text-white/40">Today · {formatShortDate(today)}</p>
             <DayTimeline
               activities={grouped.get(today) ?? []}
               disciplinesById={disciplinesById}
               booksById={new Map()}
               onSelect={setEditing}
-              emptyLabel="No activity logged today."
+              emptyLabel={quitting ? `No ${habit} logged today. Today is still in progress.` : "No activity logged today."}
             />
           </div>
           <div className="max-h-[22rem] space-y-4 overflow-y-auto pr-1">
@@ -272,7 +343,9 @@ export function DisciplineTrackerPage() {
                 />
               </div>
             )) : (
-              <p className="text-[12px] leading-5 text-white/30">Past days will appear here once you log an activity.</p>
+              <p className="text-[12px] leading-5 text-white/30">
+                {quitting ? "Past clean days count automatically. Logs will appear here, and you can edit them." : "Past days will appear here once you log an activity."}
+              </p>
             )}
           </div>
         </div>
