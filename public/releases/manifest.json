@@ -2,10 +2,12 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.13",
-    "releasedAt": "2026-12-14",
+    "version": "1.0.14",
+    "releasedAt": "2026-12-15",
     "minVersion": "1.0.0",
     "notes": [
+      "Added “Quit a habit” mode: log only when it happens, finished days without a log count as clean, and streaks update from logs.",
+      "Layouts now adapt to larger Android font and display sizes across the app.",
       "The meditation timer now shows a live countdown in the notification panel and rings like a clock alarm, even when Kivo is closed or the phone is locked.",
       "Pause, resume and cancel keep the alarm in step, so it never rings early or twice.",
       "Your existing data is kept. Updates install over the old app."
@@ -13,36 +15,42 @@
   },
   "platforms": {
     "android": {
-      "version": "1.0.13",
-      "releasedAt": "2026-12-14",
-      "versionCode": 14,
-      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.13.apk",
-      "sha256": "f899db9283056bc0b81eda6858d2de16850644810f1e75381e0cc57bb32f4c87",
-      "size": 4127621,
+      "version": "1.0.14",
+      "releasedAt": "2026-12-15",
+      "versionCode": 15,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.14.apk",
+      "sha256": "c1c7c16b10d2d73ecc981ab86ac5f22fb52edf3e0c875a9e167854b6b531b714",
+      "size": 4133743,
       "notes": [
+        "Added “Quit a habit” mode: log only when it happens, finished days without a log count as clean, and streaks update from logs.",
+        "Layouts now adapt to larger Android font and display sizes across the app.",
         "The meditation timer now shows a live countdown in the notification panel and rings like a clock alarm, even when Kivo is closed or the phone is locked.",
         "Pause, resume and cancel keep the alarm in step, so it never rings early or twice.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
     "desktop": {
-      "version": "1.0.12",
-      "releasedAt": "2026-12-13",
-      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.12.exe",
-      "sha256": "9b6b4da84545ab44a1d7ebeaf49e89a7b77f0ce4a9a0d0672ae8817c3aca1f8b",
-      "size": 103471536,
+      "version": "1.0.14",
+      "releasedAt": "2026-12-15",
+      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.14.exe",
+      "sha256": "8ac3297f093e6f01ca1182d89ea978f90cfd8c9732edb5e082de97fd2a0eb4cf",
+      "size": 103478015,
       "notes": [
-        "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
-        "The log time now follows the clock, so an entry is saved at the time you tap it.",
+        "Added “Quit a habit” mode: log only when it happens, finished days without a log count as clean, and streaks update from logs.",
+        "Layouts now adapt to larger Android font and display sizes across the app.",
+        "The meditation timer now shows a live countdown in the notification panel and rings like a clock alarm, even when Kivo is closed or the phone is locked.",
+        "Pause, resume and cancel keep the alarm in step, so it never rings early or twice.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
     "web": {
-      "version": "1.0.12",
-      "releasedAt": "2026-12-13",
+      "version": "1.0.14",
+      "releasedAt": "2026-12-15",
       "notes": [
-        "The meditation timer now counts down with minute and second control, pause, resume and cancel, and rings when the session ends.",
-        "The log time now follows the clock, so an entry is saved at the time you tap it.",
+        "Added “Quit a habit” mode: log only when it happens, finished days without a log count as clean, and streaks update from logs.",
+        "Layouts now adapt to larger Android font and display sizes across the app.",
+        "The meditation timer now shows a live countdown in the notification panel and rings like a clock alarm, even when Kivo is closed or the phone is locked.",
+        "Pause, resume and cancel keep the alarm in step, so it never rings early or twice.",
         "Your existing data is kept. Updates install over the old app."
       ]
     }

@@ -1,7 +1,7 @@
 {
   "name": "repeat",
   "private": true,
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "Kivo — consistency beats intensity.",
   "type": "module",
   "main": "electron/main.cjs",
@@ -63,9 +63,15 @@
       "output": "release"
     },
     "icon": "build/icon.ico",
-    "files": ["dist/**/*", "electron/**/*", "package.json"],
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "Kivo-Setup-${version}.${ext}"
     },
     "nsis": {
