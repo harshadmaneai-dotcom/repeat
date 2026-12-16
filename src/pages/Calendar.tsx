@@ -13,6 +13,7 @@ import {
   formatShortDate,
   formatTime,
   fromDateKey,
+  isoForDateTimeInput,
   monthGrid,
   relativeDayLabel,
   toDateKey,
@@ -20,14 +21,15 @@ import {
   weekKeys,
   weekRangeLabel
 } from "../lib/date";
-import { groupByDate, isQuitDiscipline, progressForDate, quitDayStatus, quitHabitName, quitRunLabel, quitStats } from "../lib/stats";
+import { groupByDate, isQuitDiscipline, progressForDate, quitActionLabel, quitDayStatus, quitHabitName, quitRunLabel, quitStats } from "../lib/stats";
 import { activityTitle } from "../lib/display";
-import type { Activity } from "../lib/types";
+import { createActivity } from "../lib/repo";
+import type { Activity, Discipline } from "../lib/types";
 import { ActivityEditorSheet } from "../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../components/tracker/DayTimeline";
 import { PageHeader, Pill, SegmentedControl, StatTile } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
-import { IconButton } from "../components/ui/button";
+import { Button, IconButton } from "../components/ui/button";
 import { DisciplineIcon } from "../components/ui/discipline-icon";
 import { cn } from "../lib/utils";
 
@@ -67,6 +69,23 @@ export function CalendarPage() {
     status === "success" ? "success" : status === "logged" ? "warning" : "neutral";
   const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const weekdayLabels = Array.from({ length: 7 }, (_, index) => WEEKDAY_NAMES[(index + weekStartsOn) % 7]);
+
+  const logQuitOnDay = async (discipline: Discipline) => {
+    if (anchor > today) return;
+    const time = anchor === today ? format(new Date(), "HH:mm") : "12:00";
+    try {
+      await createActivity({
+        disciplineId: discipline.id,
+        occurredAt: isoForDateTimeInput(anchor, time),
+        value: 1,
+        unit: "log",
+        source: "manual"
+      });
+    } catch (error) {
+      // The day sheet stays open, so the user can try again.
+      console.error(error);
+    }
+  };
 
   const shift = (direction: number) => {
     if (view === "day") setAnchor(toDateKey(addDays(fromDateKey(anchor), direction)));
@@ -141,6 +160,7 @@ export function CalendarPage() {
                 {quitDiscs.map((discipline) => {
                   const status = quitDayStatus(discipline, grouped, anchor, today);
                   const stats = quitStats(discipline, grouped, today);
+                  const dayLog = dayActivities.find((item) => item.disciplineId === discipline.id);
                   return (
                     <div key={discipline.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                       <div className="flex min-w-0 flex-1 basis-[9rem] items-center gap-2">
@@ -152,7 +172,18 @@ export function CalendarPage() {
                           <p className="break-words text-[10px] leading-snug text-white/35">{quitRunLabel(stats.streak, quitHabitName(discipline))}</p>
                         </div>
                       </div>
-                      <Pill tone={quitStatusTone(status)}>{quitStatusLabel(status)}</Pill>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Pill tone={quitStatusTone(status)}>{quitStatusLabel(status)}</Pill>
+                        {dayLog ? (
+                          <Button size="sm" variant="ghost" onClick={() => setEditing(dayLog)}>
+                            Edit log
+                          </Button>
+                        ) : anchor <= today ? (
+                          <Button size="sm" variant="secondary" onClick={() => void logQuitOnDay(discipline)}>
+                            {quitActionLabel(discipline)}
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   );
                 })}

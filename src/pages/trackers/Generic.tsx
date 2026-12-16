@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Pause, Play, Plus, Square } from "lucide-react";
 import { db } from "../../lib/db";
-import { formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
+import { formatDate, formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
 import { successFeedback, tapFeedback } from "../../lib/alerts";
 import { useLogWhen } from "../../lib/useLogWhen";
 import { createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
@@ -164,9 +164,9 @@ export function DisciplineTrackerPage() {
                   {quitRunLabel(quit.streak, habit)}
                 </p>
                 <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/40">
-                  {quit.todayStatus === "logged"
-                    ? `Best run so far · ${quitRunLabel(quit.bestStreak, habit)}`
-                    : `A finished day with no log counts as clean · best ${quitRunLabel(quit.bestStreak, habit)}`}
+                  Tracking since {formatDate(quit.startKey)} · {quit.todayStatus === "logged"
+                    ? `best run ${quitRunLabel(quit.bestStreak, habit)}`
+                    : `best ${quitRunLabel(quit.bestStreak, habit)}`}
                 </p>
               </div>
               <Pill tone={quit.todayStatus === "logged" ? "warning" : "neutral"}>
@@ -251,7 +251,7 @@ export function DisciplineTrackerPage() {
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 text-[10.5px] leading-relaxed text-white/35">
-              Logging today breaks the current run. You can add or correct a past log at any time.
+              Pick today, or any past day, to log {habit} when it happened. Each log breaks the run from that day. Tap a log in the history to edit or remove it.
             </p>
             <Button onClick={() => void log()} disabled={busy}>
               <Plus size={14} /> {busy ? "Saving…" : quitActionLabel(discipline)}

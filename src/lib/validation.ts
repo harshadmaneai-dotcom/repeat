@@ -1,3 +1,4 @@
+import { todayKey } from "./date";
 import type { BookStatus, Discipline, NewActivity, TargetPeriod, TrackingType } from "./types";
 
 const TRACKING_TYPES: TrackingType[] = ["numeric", "event", "duration", "timer", "custom", "moment"];
@@ -54,9 +55,15 @@ export function validateDisciplineInput(input: {
   period: string;
   daysPerWeek: number | null;
   mode?: string;
+  startedOn?: string | null;
 }) {
   const name = requireText(input.name, "Name", 60);
   const mode = input.mode === "quit" ? "quit" : "build";
+  const startedOn = input.startedOn ? String(input.startedOn) : null;
+  if (startedOn) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startedOn)) throw new ValidationError("Choose a valid start date.");
+    if (startedOn > todayKey()) throw new ValidationError("The start date cannot be in the future.");
+  }
   const tracking = validateTracking(input.tracking);
   const unit = requireText(input.unit || "units", "Unit", 20);
   const amount = Number(input.amount);
@@ -64,7 +71,7 @@ export function validateDisciplineInput(input: {
   const period = validatePeriod(input.period);
   const daysPerWeek = input.daysPerWeek == null ? null : Math.round(Number(input.daysPerWeek));
   if (daysPerWeek != null && (daysPerWeek < 1 || daysPerWeek > 7)) throw new ValidationError("Days per week must be between 1 and 7.");
-  return { name, tracking, unit, amount, period, daysPerWeek, mode };
+  return { name, tracking, unit, amount, period, daysPerWeek, mode, startedOn };
 }
 
 export function validateBookInput(input: { title: string; author?: string; totalPages: number }) {

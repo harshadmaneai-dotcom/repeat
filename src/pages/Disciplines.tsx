@@ -3,7 +3,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../lib/db";
 import { createDiscipline, deleteDiscipline, setDisciplineEnabled, updateDiscipline } from "../lib/repo";
-import { disciplineMode, isQuitDiscipline, targetForDate, targetLabel } from "../lib/stats";
+import { disciplineMode, isQuitDiscipline, quitStartKey, targetForDate, targetLabel } from "../lib/stats";
+import { formatDate, todayKey } from "../lib/date";
 import { withoutSleepCompanion } from "../lib/nav";
 import type { Discipline, DisciplineMode, TargetPeriod, TrackingType } from "../lib/types";
 import { PageHeader, Pill, SegmentedControl } from "../components/ui/misc";
@@ -44,7 +45,10 @@ const EMPTY_FORM = {
   unit: "units",
   amount: "1",
   period: "daily" as TargetPeriod,
-  daysPerWeek: ""
+  daysPerWeek: "",
+  quitStart: "today" as "today" | "date",
+  startedOn: "",
+  pastClean: "yes" as "yes" | "no"
 };
 
 export function DisciplinesPage() {
@@ -66,13 +70,15 @@ export function DisciplinesPage() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, startedOn: todayKey() });
     setError(null);
     setFormOpen(true);
   };
 
   const openEdit = (discipline: Discipline) => {
     const target = targetForDate(discipline, "9999-12-31");
+    const quit = isQuitDiscipline(discipline);
+    const startKey = quit ? quitStartKey(discipline) : todayKey();
     setEditingId(discipline.id);
     setForm({
       name: discipline.name,
@@ -84,7 +90,10 @@ export function DisciplinesPage() {
       unit: discipline.unit,
       amount: String(target.amount),
       period: target.period,
-      daysPerWeek: target.daysPerWeek != null ? String(target.daysPerWeek) : ""
+      daysPerWeek: target.daysPerWeek != null ? String(target.daysPerWeek) : "",
+      quitStart: quit && startKey < todayKey() ? "date" : "today",
+      startedOn: startKey,
+      pastClean: "yes"
     });
     setError(null);
     setFormOpen(true);
@@ -94,6 +103,18 @@ export function DisciplinesPage() {
     setError(null);
     try {
       const quitting = form.mode === "quit";
+      const today = todayKey();
+      let startedOn: string | null = null;
+      if (quitting) {
+        if (form.quitStart === "today") {
+          startedOn = today;
+        } else {
+          const picked = form.startedOn || today;
+          if (picked > today) throw new Error("The start date cannot be in the future.");
+          // Past days count as clean only when the user confirmed they were habit-free.
+          startedOn = picked < today && form.pastClean === "no" ? today : picked;
+        }
+      }
       const payload = {
         name: form.name,
         description: form.description,
@@ -104,7 +125,8 @@ export function DisciplinesPage() {
         unit: quitting ? "log" : form.unit,
         amount: quitting ? 1 : Number(form.amount),
         period: quitting ? ("daily" as TargetPeriod) : form.period,
-        daysPerWeek: quitting ? null : form.daysPerWeek ? Number(form.daysPerWeek) : null
+        daysPerWeek: quitting ? null : form.daysPerWeek ? Number(form.daysPerWeek) : null,
+        startedOn
       };
       if (editing) await updateDiscipline(editing.id, payload);
       else await createDiscipline(payload);
@@ -221,7 +243,7 @@ export function DisciplinesPage() {
                 {quitting ? (
                   <>
                     <span className="text-white/30">Goal · </span>
-                    Log only when it happens. Days without a log count as clean.
+                    Log only when it happens. Days without a log count as clean · since {formatDate(quitStartKey(discipline))}
                   </>
                 ) : (
                   <>
@@ -262,7 +284,7 @@ export function DisciplinesPage() {
         description={
           editing
             ? form.mode === "quit"
-              ? "The goal and start date stay the same. Clean days and logs recalculate automatically."
+              ? "The goal stays the same. You can change the start date to include earlier progress; clean days and logs recalculate automatically."
               : "Target changes start today and join this discipline's target history."
             : "Choose whether you are building a habit or quitting one."
         }
@@ -332,11 +354,57 @@ export function DisciplinesPage() {
               </Field>
             </>
           ) : (
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:col-span-2">
-              <p className="text-[11.5px] leading-relaxed text-white/50">
-                You only log it when it happens. Days with no log count as clean after they end, today stays in progress, and each log breaks the streak. Tracking starts today.
-              </p>
-            </div>
+            <>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:col-span-2">
+                <p className="text-[11.5px] leading-relaxed text-white/50">
+                  You only log it when it happens. Days with no log count as clean after they end, today stays in progress, and each log breaks the streak.
+                </p>
+              </div>
+              <Field label="When did you start tracking?" className="sm:col-span-2">
+                <SegmentedControl
+                  label="When did you start tracking?"
+                  value={form.quitStart}
+                  options={[
+                    { value: "today", label: "Start today" },
+                    { value: "date", label: "I already started" }
+                  ]}
+                  onChange={(quitStart) => setForm({ ...form, quitStart })}
+                />
+              </Field>
+              {form.quitStart === "date" ? (
+                <>
+                  <Field label="Start date" hint="Days before this date stay blank. Choose the day you began tracking.">
+                    <Input
+                      type="date"
+                      max={todayKey()}
+                      value={form.startedOn}
+                      onChange={(event) => setForm({ ...form, startedOn: event.target.value })}
+                    />
+                  </Field>
+                  {form.startedOn && form.startedOn < todayKey() ? (
+                    <Field
+                      label="Were all days since then habit-free?"
+                      className="sm:col-span-1"
+                      hint={
+                        form.pastClean === "yes"
+                          ? "Those days count as clean days in your streak."
+                          : "Past days stay blank. After saving, add a log for each day you slipped."
+                      }
+                    >
+                      <SegmentedControl
+                        label="Past days"
+                        value={form.pastClean}
+                        options={[
+                          { value: "yes", label: "Yes, habit-free" },
+                          { value: "no", label: "No, I slipped" }
+                        ]}
+                        onChange={(pastClean) => setForm({ ...form, pastClean })}
+                      />
+                    </Field>
+                  ) : null}
+                </>
+              ) : null}
+            </>
           )}
           <Field label="Accent colour">
             <div className="flex flex-wrap gap-1.5 pt-1">

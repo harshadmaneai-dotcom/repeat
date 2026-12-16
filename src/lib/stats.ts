@@ -90,9 +90,10 @@ export function quitDayStatus(
   today = todayKey()
 ): QuitDayStatus {
   const start = quitStartKey(discipline);
-  if (dateKey < start) return "before";
   if (dateKey > today) return "future";
   const logged = (grouped.get(dateKey) ?? []).some((item) => item.disciplineId === discipline.id);
+  // A log on a date before tracking began still shows as a slip. Other earlier days stay blank.
+  if (dateKey < start) return logged ? "logged" : "before";
   if (dateKey === today) return logged ? "logged" : "in_progress";
   return logged ? "logged" : "success";
 }

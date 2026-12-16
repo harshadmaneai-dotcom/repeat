@@ -173,6 +173,28 @@ describe("quit habits", () => {
     expect(quitStats(coffee, withSlip, "2026-01-08").bestStreak).toBe(1);
     expect(consistencyForRange(coffee, withSlip, "2026-01-01", "2026-01-08", 1, "2026-01-08")).toEqual({ met: 2, total: 3, pct: 67 });
   });
+
+  it("counts five confirmed clean days from an earlier start, then drops to two after a past log on day three", () => {
+    const earlier = discipline({
+      ...coffee,
+      startedOn: "2026-01-03",
+      targetHistory: [{ ...coffee.targetHistory[0]!, effectiveFrom: "2026-01-03" }]
+    });
+    expect(quitStats(earlier, groupByDate([]), "2026-01-08").streak).toBe(5);
+    const slip = groupByDate([activity("2026-01-05", 1, 9, "quit-coffee")]);
+    const after = quitStats(earlier, slip, "2026-01-08");
+    expect(after.streak).toBe(2);
+    expect(quitDayStatus(earlier, slip, "2026-01-05", "2026-01-08")).toBe("logged");
+    expect(quitDayStatus(earlier, slip, "2026-01-04", "2026-01-08")).toBe("success");
+    expect(quitDayStatus(earlier, slip, "2026-01-02", "2026-01-08")).toBe("before");
+  });
+
+  it("shows a log added for a day before tracking began, and keeps other earlier days blank", () => {
+    const grouped = groupByDate([activity("2026-01-02", 1, 9, "quit-coffee")]);
+    expect(quitDayStatus(coffee, grouped, "2026-01-02", "2026-01-08")).toBe("logged");
+    expect(quitDayStatus(coffee, grouped, "2026-01-03", "2026-01-08")).toBe("before");
+    expect(quitStats(coffee, grouped, "2026-01-08").streak).toBe(3);
+  });
 });
 
 describe("water, meals, reading and timers", () => {

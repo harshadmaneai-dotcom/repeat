@@ -119,6 +119,54 @@ describe("quit habits", () => {
     expect(updated.targetHistory).toEqual(custom.targetHistory);
     await db.disciplines.delete(custom.id);
   });
+
+  it("accepts an earlier start date and keeps the quit revision in step", async () => {
+    const earlier = await createDiscipline({
+      name: "Quit coffee",
+      description: "",
+      icon: "cup-soda",
+      color: "#f26f4a",
+      tracking: "numeric",
+      unit: "cups",
+      amount: 1,
+      period: "daily",
+      daysPerWeek: null,
+      mode: "quit",
+      startedOn: "2026-01-03"
+    });
+    expect(earlier.startedOn).toBe("2026-01-03");
+    expect(earlier.targetHistory[0]).toMatchObject({ effectiveFrom: "2026-01-03", mode: "quit" });
+    const moved = await updateDiscipline(earlier.id, {
+      name: earlier.name,
+      description: earlier.description,
+      icon: earlier.icon,
+      color: earlier.color,
+      tracking: earlier.tracking,
+      unit: earlier.unit,
+      amount: 1,
+      period: "daily",
+      daysPerWeek: null,
+      startedOn: "2026-01-01"
+    });
+    expect(moved.startedOn).toBe("2026-01-01");
+    expect(moved.targetHistory.find((revision) => revision.mode === "quit")?.effectiveFrom).toBe("2026-01-01");
+    await expect(
+      createDiscipline({
+        name: "Quit tea",
+        description: "",
+        icon: "cup-soda",
+        color: "#f26f4a",
+        tracking: "numeric",
+        unit: "cups",
+        amount: 1,
+        period: "daily",
+        daysPerWeek: null,
+        mode: "quit",
+        startedOn: "2999-01-01"
+      })
+    ).rejects.toBeInstanceOf(ValidationError);
+    await db.disciplines.delete(earlier.id);
+  });
 });
 
 describe("timer", () => {

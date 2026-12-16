@@ -1,7 +1,7 @@
 import { db, recordTombstone, stampSetting } from "./db";
 import { isoToLocalDate, nowIso, todayKey } from "./date";
 import { newId } from "./utils";
-import { disciplineMode } from "./stats";
+import { disciplineMode, quitStartKey } from "./stats";
 import {
   ValidationError,
   validateActivityInput,
@@ -182,6 +182,8 @@ export interface DisciplineFormValues {
   period: TargetPeriod;
   daysPerWeek: number | null;
   mode?: DisciplineMode;
+  /** Local date (YYYY-MM-DD) tracking began. Used by quit habits. */
+  startedOn?: string | null;
 }
 
 export async function createDiscipline(values: DisciplineFormValues): Promise<Discipline> {
@@ -190,6 +192,7 @@ export async function createDiscipline(values: DisciplineFormValues): Promise<Di
   const now = nowIso();
   const today = todayKey();
   const quitting = clean.mode === "quit";
+  const quitStart = clean.startedOn ?? today;
   const row: Discipline = {
     id: newId(),
     name: clean.name,
@@ -199,11 +202,11 @@ export async function createDiscipline(values: DisciplineFormValues): Promise<Di
     tracking: quitting ? "event" : clean.tracking,
     kind: "custom",
     mode: quitting ? "quit" : "build",
-    startedOn: quitting ? today : null,
+    startedOn: quitting ? quitStart : null,
     unit: quitting ? "log" : clean.unit,
     targetHistory: [
       {
-        effectiveFrom: today,
+        effectiveFrom: quitting ? quitStart : today,
         amount: quitting ? 1 : clean.amount,
         period: quitting ? "daily" : clean.period,
         unit: quitting ? "log" : clean.unit,
@@ -227,6 +230,24 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
   const clean = validateDisciplineInput(values);
   // Mode is chosen at creation. A quit habit keeps its log-only shape when edited.
   if (disciplineMode(existing) === "quit") {
+    // The quit revision carries the start date through sync, so keep it in step.
+    const nextStart = clean.startedOn ?? quitStartKey(existing);
+    const hasQuitRevision = existing.targetHistory.some((revision) => revision.mode === "quit");
+    const targetHistory = hasQuitRevision
+      ? existing.targetHistory.map((revision) =>
+          revision.mode === "quit" ? { ...revision, effectiveFrom: nextStart } : revision
+        )
+      : [
+          {
+            effectiveFrom: nextStart,
+            amount: 1,
+            period: "daily" as const,
+            unit: "log",
+            daysPerWeek: null,
+            mode: "quit" as const
+          },
+          ...existing.targetHistory
+        ];
     const next: Discipline = {
       ...existing,
       mode: "quit",
@@ -234,6 +255,8 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
       description: values.description.trim(),
       icon: values.icon,
       color: values.color,
+      startedOn: nextStart,
+      targetHistory,
       updatedAt: nowIso()
     };
     await db.disciplines.put(next);
