@@ -2,47 +2,43 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.15",
-    "releasedAt": "2026-12-15",
+    "version": "1.0.16",
+    "releasedAt": "2026-12-16",
     "minVersion": "1.0.0",
     "notes": [
-      "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12 and 1.0.14.",
-      "The version shown in the sidebar footer now always matches the installed version.",
+      "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
       "Your existing data is kept. Updates install over the old app."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.15",
-      "releasedAt": "2026-12-15",
-      "versionCode": 16,
-      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.15.apk",
-      "sha256": "6122fa5139de0ac9365f9f314bdbe9b7b11ed8107638e9daf4e74d67c64f0df9",
-      "size": 4133442,
+      "version": "1.0.16",
+      "releasedAt": "2026-12-16",
+      "versionCode": 17,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.16.apk",
+      "sha256": "1fcf7d1407579afa4c8875a8622b33cd99b73b6af524d83ed2128dc0d525d73a",
+      "size": 4133215,
       "notes": [
-        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12 and 1.0.14.",
-        "The version shown in the sidebar footer now always matches the installed version.",
+        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
     "desktop": {
-      "version": "1.0.15",
-      "releasedAt": "2026-12-15",
-      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.15.exe",
-      "sha256": "0202a94cdf81713bd8350258b3ceac39b11557b165cdd1030c47722e0e4cca22",
-      "size": 103478422,
+      "version": "1.0.16",
+      "releasedAt": "2026-12-16",
+      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.16.exe",
+      "sha256": "ed2b8afc1e3f68a6ca08d40c295e471b2fbef6589e96a449c8941734556ea136",
+      "size": 103478282,
       "notes": [
-        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12 and 1.0.14.",
-        "The version shown in the sidebar footer now always matches the installed version.",
+        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
     "web": {
-      "version": "1.0.15",
-      "releasedAt": "2026-12-15",
+      "version": "1.0.16",
+      "releasedAt": "2026-12-16",
       "notes": [
-        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12 and 1.0.14.",
-        "The version shown in the sidebar footer now always matches the installed version.",
+        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
         "Your existing data is kept. Updates install over the old app."
       ]
     }
