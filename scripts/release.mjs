@@ -228,7 +228,7 @@ async function main() {
   const range = base ? `v${base}..HEAD` : lastFeedCommit ? `${lastFeedCommit}..HEAD` : "-10";
   const subjects = git("log", "--pretty=%s", range).split("\n");
   const notes = process.env.RELEASE_NOTES
-    ? [...process.env.RELEASE_NOTES.split("\n").map((line) => line.trim()).filter(Boolean), "Your existing data is kept. Updates install over the old app."]
+    ? [...process.env.RELEASE_NOTES.split(/\\n|\r?\n/).map((line) => line.trim()).filter(Boolean), "Your existing data is kept. Updates install over the old app."]
     : notesFromCommits(subjects, 5);
 
   log(`version ${version} (${choice.reason}), Android versionCode ${versionCode}`);

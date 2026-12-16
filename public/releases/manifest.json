@@ -6,7 +6,9 @@
     "releasedAt": "2026-12-16",
     "minVersion": "1.0.0",
     "notes": [
-      "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
+      "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
+      "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
+      "The version shown in the sidebar footer now always matches the installed version.",
       "Your existing data is kept. Updates install over the old app."
     ]
   },
@@ -19,7 +21,9 @@
       "sha256": "1fcf7d1407579afa4c8875a8622b33cd99b73b6af524d83ed2128dc0d525d73a",
       "size": 4133215,
       "notes": [
-        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
+        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
+        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
+        "The version shown in the sidebar footer now always matches the installed version.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
@@ -30,7 +34,9 @@
       "sha256": "ed2b8afc1e3f68a6ca08d40c295e471b2fbef6589e96a449c8941734556ea136",
       "size": 103478282,
       "notes": [
-        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
+        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
+        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
+        "The version shown in the sidebar footer now always matches the installed version.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
@@ -38,7 +44,9 @@
       "version": "1.0.16",
       "releasedAt": "2026-12-16",
       "notes": [
-        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.\\nWindows in-app updates now remove the old version cleanly, including updates from 1.0.12.\\nThe version shown in the sidebar footer now always matches the installed version.",
+        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
+        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
+        "The version shown in the sidebar footer now always matches the installed version.",
         "Your existing data is kept. Updates install over the old app."
       ]
     }
