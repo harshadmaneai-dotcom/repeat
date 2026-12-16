@@ -2,51 +2,51 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.16",
+    "version": "1.0.17",
     "releasedAt": "2026-12-16",
     "minVersion": "1.0.0",
     "notes": [
-      "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
-      "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
-      "The version shown in the sidebar footer now always matches the installed version.",
+      "Quit habits now keep your past progress. Set the day you started, see clean days and logs from earlier days, and add, edit or delete logs from the calendar.",
+      "Fixes the Reading screen layout so content no longer overlaps or gets cut off.",
+      "Kivo on Android now works with larger Font Size and Display Size settings.",
       "Your existing data is kept. Updates install over the old app."
     ]
   },
   "platforms": {
     "android": {
-      "version": "1.0.16",
+      "version": "1.0.17",
       "releasedAt": "2026-12-16",
-      "versionCode": 17,
-      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.16.apk",
-      "sha256": "1fcf7d1407579afa4c8875a8622b33cd99b73b6af524d83ed2128dc0d525d73a",
-      "size": 4133215,
+      "versionCode": 18,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.17.apk",
+      "sha256": "32afe036207ad84850fd94fba73535eec9a50f087e19252ffd953e8ca61ec05c",
+      "size": 4134145,
       "notes": [
-        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
-        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
-        "The version shown in the sidebar footer now always matches the installed version.",
+        "Quit habits now keep your past progress. Set the day you started, see clean days and logs from earlier days, and add, edit or delete logs from the calendar.",
+        "Fixes the Reading screen layout so content no longer overlaps or gets cut off.",
+        "Kivo on Android now works with larger Font Size and Display Size settings.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
     "desktop": {
-      "version": "1.0.16",
+      "version": "1.0.17",
       "releasedAt": "2026-12-16",
-      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.16.exe",
-      "sha256": "ed2b8afc1e3f68a6ca08d40c295e471b2fbef6589e96a449c8941734556ea136",
-      "size": 103478282,
+      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.17.exe",
+      "sha256": "5a83f56d01d428f9700b10b80937f4384f19263b2ab17f53d4ec2751ee405f50",
+      "size": 103479059,
       "notes": [
-        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
-        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
-        "The version shown in the sidebar footer now always matches the installed version.",
+        "Quit habits now keep your past progress. Set the day you started, see clean days and logs from earlier days, and add, edit or delete logs from the calendar.",
+        "Fixes the Reading screen layout so content no longer overlaps or gets cut off.",
+        "Kivo on Android now works with larger Font Size and Display Size settings.",
         "Your existing data is kept. Updates install over the old app."
       ]
     },
     "web": {
-      "version": "1.0.16",
+      "version": "1.0.17",
       "releasedAt": "2026-12-16",
       "notes": [
-        "Fixes the Windows update helper so Download and install runs on every PC and restarts Kivo automatically.",
-        "Windows in-app updates now remove the old version cleanly, including updates from 1.0.12.",
-        "The version shown in the sidebar footer now always matches the installed version.",
+        "Quit habits now keep your past progress. Set the day you started, see clean days and logs from earlier days, and add, edit or delete logs from the calendar.",
+        "Fixes the Reading screen layout so content no longer overlaps or gets cut off.",
+        "Kivo on Android now works with larger Font Size and Display Size settings.",
         "Your existing data is kept. Updates install over the old app."
       ]
     }
