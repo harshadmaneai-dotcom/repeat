@@ -6,6 +6,7 @@ import { formatMinutes, formatShortDate, formatTime, relativeDayLabel, todayKey 
 import { createActivity } from "../lib/repo";
 import { successFeedback, tapFeedback } from "../lib/alerts";
 import { useLogWhen } from "../lib/useLogWhen";
+import { useLogIntent } from "../lib/logIntent";
 import { buildSleepNights, groupByDate, sleepStats } from "../lib/stats";
 import type { Activity, Discipline } from "../lib/types";
 import { ActivityEditorSheet } from "../components/tracker/ActivityEditorSheet";
@@ -32,6 +33,7 @@ export function SleepPage() {
   const wakeWhen = useLogWhen();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useLogIntent(Boolean(sleepDiscipline));
 
   const sleepEvents = useMemo(() => activities.filter((activity) => activity.disciplineId === "sleep"), [activities]);
   const wakeEvents = useMemo(() => activities.filter((activity) => activity.disciplineId === "wake"), [activities]);
@@ -139,7 +141,7 @@ export function SleepPage() {
         <StatTile label="Longest" value={stats.longestMinutes != null ? formatMinutes(stats.longestMinutes) : "—"} />
       </div>
 
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-5" data-log-form>
         <SectionHeader
           title="Log a night"
           description="Save bedtime and wake up here. The duration is the gap between the two."

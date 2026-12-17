@@ -2,7 +2,7 @@ import type { Table } from "dexie";
 import { db } from "./db";
 import { supabase } from "./supabase";
 import { getSetting, setSetting } from "./repo";
-import type { Activity, Book, Chapter, Discipline, WaterPreset } from "./types";
+import type { Activity, Book, Chapter, Discipline, DisciplineFolder, WaterPreset } from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -42,6 +42,7 @@ function disciplineToRow(row: Discipline): Row {
     color: row.color,
     tracking: row.tracking,
     kind: row.kind,
+    folder_id: row.folderId ?? null,
     unit: row.unit,
     target_history: row.targetHistory,
     enabled: row.enabled,
@@ -63,6 +64,7 @@ function disciplineFromRow(row: Row): Discipline {
     color: String(row.color ?? "#7a2ff2"),
     tracking: (row.tracking ?? "numeric") as Discipline["tracking"],
     kind: row.kind === "builtin" ? "builtin" : "custom",
+    folderId: str(row.folder_id),
     mode: quitRevision ? "quit" : "build",
     startedOn: quitRevision?.effectiveFrom ?? null,
     unit: String(row.unit ?? ""),
@@ -72,6 +74,26 @@ function disciplineFromRow(row: Row): Discipline {
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
     archivedAt: toIso(row.archived_at)
+  };
+}
+
+function folderToRow(row: DisciplineFolder): Row {
+  return {
+    id: row.id,
+    name: row.name,
+    sort_order: row.sortOrder,
+    created_at: row.createdAt,
+    updated_at: row.updatedAt
+  };
+}
+
+function folderFromRow(row: Row): DisciplineFolder {
+  return {
+    id: String(row.id),
+    name: String(row.name ?? "Folder"),
+    sortOrder: Number(row.sort_order ?? 0),
+    createdAt: toIso(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIso(row.updated_at) ?? new Date().toISOString()
   };
 }
 
@@ -217,6 +239,14 @@ interface SyncTable {
 }
 
 const TABLES: SyncTable[] = [
+  {
+    name: "discipline_folders",
+    table: db.disciplineFolders as Table<LocalRow, string>,
+    toRow: (row) => folderToRow(row as DisciplineFolder),
+    fromRow: (row) => folderFromRow(row),
+    updatedOf: (row) => (row as DisciplineFolder).updatedAt ?? "",
+    primaryKey: "user_id,id"
+  },
   {
     name: "disciplines",
     table: db.disciplines as Table<LocalRow, string>,

@@ -6,6 +6,7 @@ import { db } from "../../lib/db";
 import { formatDate, formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
 import { successFeedback, tapFeedback } from "../../lib/alerts";
 import { useLogWhen } from "../../lib/useLogWhen";
+import { useLogIntent } from "../../lib/logIntent";
 import { createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
 import { formatAmount, groupByDate, isQuitDiscipline, measureOf, progressForDate, quitActionLabel, quitHabitName, quitRunLabel, quitStats, streakFor } from "../../lib/stats";
 import type { Activity } from "../../lib/types";
@@ -35,6 +36,8 @@ export function DisciplineTrackerPage() {
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useLogIntent(Boolean(discipline));
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
@@ -207,7 +210,7 @@ export function DisciplineTrackerPage() {
       </GlowCard>
 
       {isTimer ? (
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-5" data-log-form>
           <SectionHeader title="Timer" description="Start, pause and end. Elapsed time comes from stored timestamps." />
           {otherTimer ? (
             <p className="mt-3 rounded-xl border border-[#f2b544]/20 bg-[#f2b544]/10 px-3 py-2 text-[12px] text-[#ffd27a]">
@@ -236,7 +239,7 @@ export function DisciplineTrackerPage() {
           <ErrorText>{error}</ErrorText>
         </Card>
       ) : quit ? (
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-5" data-log-form>
           <SectionHeader
             title={quitActionLabel(discipline)}
             description="Only log it when it actually happens. A finished day with no log counts as clean automatically."
@@ -260,7 +263,7 @@ export function DisciplineTrackerPage() {
           {error ? <ErrorText>{error}</ErrorText> : null}
         </Card>
       ) : (
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-5" data-log-form>
           <SectionHeader
             title={isMoment ? "Log a moment" : "Log an activity"}
             description={

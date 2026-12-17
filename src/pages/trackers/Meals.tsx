@@ -7,6 +7,7 @@ import { MEAL_LABELS, MEAL_OPTIONS } from "../../lib/display";
 import { logMeal } from "../../lib/repo";
 import { successFeedback, tapFeedback } from "../../lib/alerts";
 import { useLogWhen } from "../../lib/useLogWhen";
+import { useLogIntent } from "../../lib/logIntent";
 import { formatMinutes } from "../../lib/date";
 import { formatAmount, groupByDate, mealStats, progressForDate, targetForDate } from "../../lib/stats";
 import type { Activity, MealType } from "../../lib/types";
@@ -31,6 +32,8 @@ export function MealsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const when = useLogWhen();
+
+  useLogIntent(Boolean(meals));
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
@@ -110,7 +113,7 @@ export function MealsPage() {
         </div>
       </GlowCard>
 
-      <Card className="p-4 sm:p-5">
+      <Card className="p-4 sm:p-5" data-log-form>
         <SectionHeader title="Log a meal" description="Remembered breakfast at 9? Set the time first, then tap the meal." action={<Utensils size={16} className="text-[#f2b544]/70" />} />
         <div className="mt-4">
           <WhenField value={when.value} onChange={when.setValue} label="Ate at" hint="Backdate a meal you forgot to log — the calendar and stats use this time." />

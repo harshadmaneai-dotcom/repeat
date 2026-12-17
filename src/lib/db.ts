@@ -5,6 +5,7 @@ import type {
   Book,
   Chapter,
   Discipline,
+  DisciplineFolder,
   SettingRow,
   Tombstone,
   WaterPreset
@@ -61,6 +62,7 @@ function builtin(
     color,
     tracking,
     kind: "builtin",
+    folderId: null,
     unit,
     targetHistory: [{ effectiveFrom: DEFAULT_FROM, amount, period, unit, daysPerWeek }],
     enabled: true,
@@ -99,6 +101,7 @@ async function seedDatabase(database: RepeatDatabase) {
 
 export class RepeatDatabase extends Dexie {
   disciplines!: Table<Discipline, string>;
+  disciplineFolders!: Table<DisciplineFolder, string>;
   activities!: Table<Activity, string>;
   waterPresets!: Table<WaterPreset, string>;
   books!: Table<Book, string>;
@@ -147,6 +150,18 @@ export class RepeatDatabase extends Dexie {
           if (!existing) await table.add(seed);
         }
       });
+    // Folders group existing disciplines by reference. Logs and targets stay on the discipline.
+    this.version(4).stores({
+      disciplines: "id, enabled, sortOrder, kind, archivedAt, folderId",
+      disciplineFolders: "id, sortOrder",
+      activities: "id, disciplineId, localDate, occurredAt, bookId, [disciplineId+localDate], [localDate+occurredAt]",
+      waterPresets: "id, sortOrder",
+      books: "id, status, updatedAt",
+      chapters: "id, bookId",
+      activeTimers: "id",
+      settings: "key",
+      tombstones: "id, table, deletedAt"
+    });
     this.on("populate", () => seedDatabase(this));
   }
 }
@@ -163,5 +178,5 @@ export async function recordTombstone(table: string, rowId: string, deletedAt = 
   await db.tombstones.put({ id: `${table}:${rowId}`, table, rowId, deletedAt });
 }
 
-export const DB_VERSION = 3;
-export const SCHEMA_VERSION = 1;
+export const DB_VERSION = 4;
+export const SCHEMA_VERSION = 2;

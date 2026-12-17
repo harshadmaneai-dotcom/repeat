@@ -5,6 +5,7 @@ import { db } from "../../lib/db";
 import { formatShortDate, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
 import { addChapter, createBook, deleteBook, deleteChapter, logReadingSession, updateBook } from "../../lib/repo";
 import { useLogWhen } from "../../lib/useLogWhen";
+import { useLogIntent } from "../../lib/logIntent";
 import { consistencyForRange, formatAmount, groupByDate, progressForDate, readingStats, streakFor } from "../../lib/stats";
 import type { Activity, Book, BookStatus, Chapter } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
@@ -168,6 +169,12 @@ export function ReadingPage() {
     }
   };
 
+  useLogIntent(Boolean(reading && progress), () => {
+    if (selectedBookId) return;
+    if (books.length) openBook(books[0]!);
+    else setAddOpen(true);
+  });
+
   if (!reading || !progress) {
     return <Card>Reading tracking is unavailable.</Card>;
   }
@@ -309,7 +316,7 @@ export function ReadingPage() {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-4" data-log-form>
           <Field label="Title">
             <Input value={bookForm.title} placeholder="The book's title" onChange={(event) => setBookForm({ ...bookForm, title: event.target.value })} />
           </Field>
@@ -408,7 +415,7 @@ export function ReadingPage() {
               </div>
             </div>
 
-            <div>
+            <div data-log-form>
               <SectionHeader title="Log a session" description="Pages are calculated from the start and end page." />
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field label="Chapter (optional)">

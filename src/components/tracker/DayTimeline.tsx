@@ -31,7 +31,7 @@ export function DayTimeline({
   }
 
   return (
-    <ol className="relative">
+    <ol className="timeline-list">
       {activities.map((activity, index) => {
         const discipline = disciplinesById.get(activity.disciplineId);
         const book = activity.bookId ? booksById?.get(activity.bookId) : undefined;
@@ -41,32 +41,31 @@ export function DayTimeline({
         return (
           <Fragment key={activity.id}>
             {gap ? (
-              <li className="mb-1 flex items-center gap-2 pl-1 text-[10px] text-white/25">
-                <span className="h-3 w-px bg-white/[0.10]" />
-                {gap} gap
+              <li className="timeline-gap">
+                <span aria-hidden="true" />
+                <span className="timeline-gap-line" aria-hidden="true" />
+                <span className="timeline-gap-label">{gap} gap</span>
               </li>
             ) : null}
             <li>
               <button
                 type="button"
                 onClick={() => onSelect?.(activity)}
-                className="timeline-row group w-full rounded-2xl px-1 py-2 text-left transition-colors hover:bg-white/[0.035]"
+                className="timeline-entry group w-full rounded-2xl px-1 py-2 text-left transition-colors hover:bg-white/[0.035]"
               >
-                <span className="timeline-meta">
-                  <span className="min-w-0 pt-0.5 text-[10.5px] tabular-nums leading-snug text-white/35">
-                    {formatTime(activity.occurredAt)}
+                <span className="timeline-time min-w-0 text-[10.5px] text-white/35">
+                  {formatTime(activity.occurredAt)}
+                </span>
+                <span className="timeline-marker relative">
+                  <span
+                    className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08]"
+                    style={{ backgroundColor: `${discipline?.color ?? "#7a2ff2"}1a` }}
+                  >
+                    <DisciplineIcon name={discipline?.icon ?? "sparkles"} size={13} color={discipline?.color} />
                   </span>
-                  <span className="relative flex w-7 shrink-0 flex-col items-center">
-                    <span
-                      className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08]"
-                      style={{ backgroundColor: `${discipline?.color ?? "#7a2ff2"}1a` }}
-                    >
-                      <DisciplineIcon name={discipline?.icon ?? "sparkles"} size={13} color={discipline?.color} />
-                    </span>
-                    {index < activities.length - 1 ? (
-                      <span className="absolute bottom-[-1rem] top-7 w-px bg-white/[0.07]" />
-                    ) : null}
-                  </span>
+                  {index < activities.length - 1 ? (
+                    <span className="absolute bottom-[-1rem] top-7 w-px bg-white/[0.07]" />
+                  ) : null}
                 </span>
                 <span className="timeline-body pb-1">
                   <span className="block break-words text-[13px] font-medium leading-snug text-white/85">{title}</span>

@@ -7,6 +7,7 @@ import { formatDayHeading, fromDateKey, lastNDays, relativeDayLabel, toDateKey, 
 import { addWater, deleteWaterPreset, saveWaterPreset } from "../../lib/repo";
 import { successFeedback, tapFeedback } from "../../lib/alerts";
 import { useLogWhen } from "../../lib/useLogWhen";
+import { useLogIntent } from "../../lib/logIntent";
 import { formatAmount, groupByDate, progressForDate, waterStats } from "../../lib/stats";
 import { formatTime, formatTimeShort } from "../../lib/date";
 import type { Activity, WaterPreset } from "../../lib/types";
@@ -35,6 +36,8 @@ export function WaterPage() {
   const [editing, setEditing] = useState<Activity | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [presetForm, setPresetForm] = useState<{ id?: string; label: string; amount: string }>({ label: "", amount: "" });
+
+  useLogIntent(Boolean(water));
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const grouped = useMemo(() => groupByDate(activities), [activities]);
@@ -167,7 +170,7 @@ export function WaterPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-5" data-log-form>
           <SectionHeader
             title="Add water"
             description="Tap a cup to log it — or set the time you actually drank it."

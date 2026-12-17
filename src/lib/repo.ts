@@ -17,6 +17,7 @@ import type {
   BookStatus,
   Chapter,
   Discipline,
+  DisciplineFolder,
   DisciplineMode,
   NewActivity,
   TargetPeriod,
@@ -184,6 +185,84 @@ export interface DisciplineFormValues {
   mode?: DisciplineMode;
   /** Local date (YYYY-MM-DD) tracking began. Used by quit habits. */
   startedOn?: string | null;
+  folderId?: string | null;
+}
+
+function cleanFolderName(name: string): string {
+  const text = name.trim();
+  if (!text) throw new ValidationError("Folder name is required.");
+  if (text.length > 60) throw new ValidationError("Folder name must be under 60 characters.");
+  return text;
+}
+
+async function assertFolderExists(folderId: string | null | undefined): Promise<string | null> {
+  if (!folderId) return null;
+  const folder = await db.disciplineFolders.get(folderId);
+  if (!folder) throw new ValidationError("That folder was not found.");
+  return folder.id;
+}
+
+export async function createDisciplineFolder(name: string): Promise<DisciplineFolder> {
+  const clean = cleanFolderName(name);
+  const folders = await db.disciplineFolders.toArray();
+  if (folders.some((folder) => folder.name.toLocaleLowerCase() === clean.toLocaleLowerCase())) {
+    throw new ValidationError("A folder with that name already exists.");
+  }
+  const now = nowIso();
+  const folder: DisciplineFolder = {
+    id: newId(),
+    name: clean,
+    sortOrder: Math.max(0, ...folders.map((item) => item.sortOrder)) + 10,
+    createdAt: now,
+    updatedAt: now
+  };
+  await db.disciplineFolders.add(folder);
+  return folder;
+}
+
+export async function updateDisciplineFolder(id: string, name: string): Promise<DisciplineFolder> {
+  const existing = await db.disciplineFolders.get(id);
+  if (!existing) throw new ValidationError("That folder was not found.");
+  const clean = cleanFolderName(name);
+  const folders = await db.disciplineFolders.toArray();
+  if (folders.some((folder) => folder.id !== id && folder.name.toLocaleLowerCase() === clean.toLocaleLowerCase())) {
+    throw new ValidationError("A folder with that name already exists.");
+  }
+  const next: DisciplineFolder = { ...existing, name: clean, updatedAt: nowIso() };
+  await db.disciplineFolders.put(next);
+  return next;
+}
+
+export async function deleteDisciplineFolder(id: string): Promise<void> {
+  const existing = await db.disciplineFolders.get(id);
+  if (!existing) return;
+  const now = nowIso();
+  await db.transaction("rw", db.disciplineFolders, db.disciplines, async () => {
+    const members = await db.disciplines.where("folderId").equals(id).toArray();
+    await Promise.all(
+      members.map((discipline) =>
+        db.disciplines.update(discipline.id, { folderId: null, updatedAt: now })
+      )
+    );
+    await db.disciplineFolders.delete(id);
+  });
+  await recordTombstone("discipline_folders", id);
+}
+
+export async function reorderDisciplineFolders(ids: string[]): Promise<void> {
+  const now = nowIso();
+  await db.transaction("rw", db.disciplineFolders, async () => {
+    await Promise.all(
+      ids.map((id, index) => db.disciplineFolders.update(id, { sortOrder: index * 10, updatedAt: now }))
+    );
+  });
+}
+
+export async function setDisciplineFolder(disciplineId: string, folderId: string | null): Promise<void> {
+  const discipline = await db.disciplines.get(disciplineId);
+  if (!discipline) throw new ValidationError("That discipline was not found.");
+  const clean = await assertFolderExists(folderId);
+  await db.disciplines.update(disciplineId, { folderId: clean, updatedAt: nowIso() });
 }
 
 export async function createDiscipline(values: DisciplineFormValues): Promise<Discipline> {
@@ -193,6 +272,7 @@ export async function createDiscipline(values: DisciplineFormValues): Promise<Di
   const today = todayKey();
   const quitting = clean.mode === "quit";
   const quitStart = clean.startedOn ?? today;
+  const folderId = await assertFolderExists(values.folderId);
   const row: Discipline = {
     id: newId(),
     name: clean.name,
@@ -201,6 +281,7 @@ export async function createDiscipline(values: DisciplineFormValues): Promise<Di
     color: values.color,
     tracking: quitting ? "event" : clean.tracking,
     kind: "custom",
+    folderId,
     mode: quitting ? "quit" : "build",
     startedOn: quitting ? quitStart : null,
     unit: quitting ? "log" : clean.unit,
@@ -228,6 +309,7 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
   const existing = await db.disciplines.get(id);
   if (!existing) throw new ValidationError("That discipline was not found.");
   const clean = validateDisciplineInput(values);
+  const folderId = values.folderId === undefined ? existing.folderId ?? null : await assertFolderExists(values.folderId);
   // Mode is chosen at creation. A quit habit keeps its log-only shape when edited.
   if (disciplineMode(existing) === "quit") {
     // The quit revision carries the start date through sync, so keep it in step.
@@ -256,6 +338,7 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
       icon: values.icon,
       color: values.color,
       startedOn: nextStart,
+      folderId,
       targetHistory,
       updatedAt: nowIso()
     };
@@ -289,6 +372,7 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
     color: values.color,
     tracking: clean.tracking,
     unit: clean.unit,
+    folderId,
     targetHistory,
     updatedAt: nowIso()
   };

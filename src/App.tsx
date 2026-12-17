@@ -66,6 +66,7 @@ export default function App() {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="stats" element={<StatsPage />} />
         <Route path="disciplines" element={<DisciplinesPage />} />
+        <Route path="disciplines/folder/:folderId" element={<DisciplinesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="water" element={<WaterPage />} />
         <Route path="meals" element={<MealsPage />} />

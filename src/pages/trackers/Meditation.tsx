@@ -38,6 +38,7 @@ import {
 import { formatAmount, groupByDate, progressForDate, streakFor, timerStats } from "../../lib/stats";
 import { describeLength, formatCountdown, SESSION_LENGTHS, sessionNeedsAlert, sessionRemainingMs, timerPlan } from "../../lib/sessionTimer";
 import { useLogWhen } from "../../lib/useLogWhen";
+import { useLogIntent } from "../../lib/logIntent";
 import type { Activity } from "../../lib/types";
 import { ActivityEditorSheet } from "../../components/tracker/ActivityEditorSheet";
 import { DayTimeline } from "../../components/tracker/DayTimeline";
@@ -81,6 +82,8 @@ export function MeditationPage() {
   const [nativeStatus, setNativeStatus] = useState<TimerStatus | null>(null);
 
   const alertsEnabled = alertSetting ? alertSetting.value !== false : true;
+  useLogIntent(Boolean(meditation));
+
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
   const grouped = useMemo(() => groupByDate(activities), [activities]);
@@ -397,7 +400,7 @@ export function MeditationPage() {
         action={<Pill>{formatAmount(progress.target, "min")} / day</Pill>}
       />
 
-      <GlowCard color={meditation.color} className="p-5 sm:p-6">
+      <GlowCard color={meditation.color} className="p-5 sm:p-6" data-log-form>
         <div className="relative z-10">
           {!timer ? (
             /* ------------------------------- setup ------------------------------- */

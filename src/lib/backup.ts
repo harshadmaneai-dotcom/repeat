@@ -1,7 +1,7 @@
 import { db, SCHEMA_VERSION } from "./db";
 import { nowIso } from "./date";
 import { ValidationError } from "./validation";
-import type { Activity, Book, Chapter, Discipline, SettingRow, WaterPreset } from "./types";
+import type { Activity, Book, Chapter, Discipline, DisciplineFolder, SettingRow, WaterPreset } from "./types";
 
 export interface BackupPayload {
   app: "repeat";
@@ -9,6 +9,7 @@ export interface BackupPayload {
   appVersion: string;
   exportedAt: string;
   data: {
+    disciplineFolders: DisciplineFolder[];
     disciplines: Discipline[];
     activities: Activity[];
     waterPresets: WaterPreset[];
@@ -19,7 +20,8 @@ export interface BackupPayload {
 }
 
 export async function buildBackup(): Promise<BackupPayload> {
-  const [disciplines, activities, waterPresets, books, chapters, settings] = await Promise.all([
+  const [disciplineFolders, disciplines, activities, waterPresets, books, chapters, settings] = await Promise.all([
+    db.disciplineFolders.toArray(),
     db.disciplines.toArray(),
     db.activities.toArray(),
     db.waterPresets.toArray(),
@@ -32,7 +34,7 @@ export async function buildBackup(): Promise<BackupPayload> {
     schemaVersion: SCHEMA_VERSION,
     appVersion: __APP_VERSION__,
     exportedAt: nowIso(),
-    data: { disciplines, activities, waterPresets, books, chapters, settings }
+    data: { disciplineFolders, disciplines, activities, waterPresets, books, chapters, settings }
   };
 }
 
@@ -112,6 +114,10 @@ export function validateBackup(raw: unknown): BackupPayload {
       throw new ValidationError("The backup contains an invalid activity.");
     }
   }
+  // Backups made before folders existed have no folder list and still import.
+  if (data.disciplineFolders !== undefined && !Array.isArray(data.disciplineFolders)) {
+    throw new ValidationError("The backup contains an invalid folder list.");
+  }
   return raw as unknown as BackupPayload;
 }
 
@@ -124,11 +130,13 @@ export async function importBackup(file: File, mode: "merge" | "replace"): Promi
     throw new ValidationError("That file is not valid JSON.");
   }
   const backup = validateBackup(parsed);
-  const tables = [db.disciplines, db.activities, db.waterPresets, db.books, db.chapters, db.settings, db.activeTimers];
+  const folders = Array.isArray(backup.data.disciplineFolders) ? backup.data.disciplineFolders : [];
+  const tables = [db.disciplineFolders, db.disciplines, db.activities, db.waterPresets, db.books, db.chapters, db.settings, db.activeTimers];
   await db.transaction("rw", tables, async () => {
     if (mode === "replace") {
-      await Promise.all([db.disciplines.clear(), db.activities.clear(), db.waterPresets.clear(), db.books.clear(), db.chapters.clear(), db.settings.clear(), db.activeTimers.clear()]);
+      await Promise.all([db.disciplineFolders.clear(), db.disciplines.clear(), db.activities.clear(), db.waterPresets.clear(), db.books.clear(), db.chapters.clear(), db.settings.clear(), db.activeTimers.clear()]);
     }
+    await db.disciplineFolders.bulkPut(folders);
     await db.disciplines.bulkPut(backup.data.disciplines);
     await db.activities.bulkPut(backup.data.activities);
     await db.waterPresets.bulkPut(backup.data.waterPresets);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Cloud, CloudOff, Download, FileJson, FileSpreadsheet, LogOut, RefreshCw, ShieldCheck, Upload, UserRound } from "lucide-react";
+import { ArrowUpRight, Cloud, CloudOff, Download, FileJson, FileSpreadsheet, ListFilter, LogOut, RefreshCw, ShieldCheck, Upload, UserRound } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../lib/db";
 import { downloadBackup, downloadCsv, importBackup } from "../lib/backup";
@@ -8,6 +8,7 @@ import { formatDateTime, formatShortDate } from "../lib/date";
 import { platformLabel } from "../lib/platform";
 import { setSetting, updateDiscipline } from "../lib/repo";
 import { withoutSleepCompanion } from "../lib/nav";
+import { normalizeQuickLog, visibleQuickLogDisciplines } from "../lib/quickLog";
 import { targetForDate } from "../lib/stats";
 import { checkForUpdates, getCurrentVersion, runUpdate } from "../lib/updates";
 import { useSession } from "../lib/auth";
@@ -19,6 +20,7 @@ import { PageHeader, Pill } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { ErrorText, Field, Input, Select } from "../components/ui/field";
+import { CustomizeQuickLogSheet } from "../components/settings/CustomizeQuickLogSheet";
 import { cn } from "../lib/utils";
 
 type Draft = { amount: string; period: TargetPeriod };
@@ -28,6 +30,8 @@ export function SettingsPage() {
   const disciplines = useLiveQuery(() => db.disciplines.orderBy("sortOrder").toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
   const backupSetting = useLiveQuery(() => db.settings.get("lastBackupAt"), [], undefined);
+  const quickLogSetting = useLiveQuery(() => db.settings.get("quickLog"), [], undefined);
+  const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +54,8 @@ export function SettingsPage() {
   const enabled = withoutSleepCompanion(
     disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt)
   );
+  const quickLogPrefs = normalizeQuickLog(quickLogSetting?.value);
+  const quickLogVisible = visibleQuickLogDisciplines(disciplines, quickLogPrefs);
 
   useEffect(() => {
     void getCurrentVersion().then(setVersion).catch(() => setVersion(__APP_VERSION__));
@@ -245,6 +251,22 @@ export function SettingsPage() {
 
       <Card className="p-4 sm:p-5">
         <SectionHeader
+          title="Quick Log"
+          description="Choose which discipline shortcuts appear on Today and arrange their order. Each shortcut opens the existing logging form."
+          action={<Pill><ListFilter size={10} /> {quickLogVisible.length} shown</Pill>}
+        />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+          <p className="min-w-0 flex-1 basis-[12rem] text-[11.5px] leading-5 text-white/40">
+            Hiding a shortcut only removes it from Quick Log. Your discipline, targets and logs stay unchanged.
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setQuickLogOpen(true)}>
+            <ListFilter size={13} /> Customize Quick Log
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="p-4 sm:p-5">
+        <SectionHeader
           title="Account"
           description="Each account keeps its own history on this device and in the cloud. Signing in on another device brings it across."
           action={
@@ -378,6 +400,13 @@ export function SettingsPage() {
           Kivo stores everything locally in your browser or app profile. Export a backup before switching devices or clearing site data.
         </p>
       </Card>
+
+      <CustomizeQuickLogSheet
+        open={quickLogOpen}
+        onClose={() => setQuickLogOpen(false)}
+        disciplines={disciplines}
+        prefs={quickLogPrefs}
+      />
     </div>
   );
 }

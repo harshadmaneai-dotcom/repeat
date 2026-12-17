@@ -1,37 +1,43 @@
 import { useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Folder, FolderPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../lib/db";
-import { createDiscipline, deleteDiscipline, setDisciplineEnabled, updateDiscipline } from "../lib/repo";
-import { disciplineMode, isQuitDiscipline, quitStartKey, targetForDate, targetLabel } from "../lib/stats";
-import { formatDate, todayKey } from "../lib/date";
+import {
+  createDiscipline,
+  createDisciplineFolder,
+  deleteDiscipline,
+  deleteDisciplineFolder,
+  setDisciplineEnabled,
+  updateDiscipline,
+  updateDisciplineFolder
+} from "../lib/repo";
+import { disciplineMode, groupByDate, isQuitDiscipline, quitStartKey, targetForDate, targetLabel } from "../lib/stats";
+import { formatDate, lastNDays, todayKey } from "../lib/date";
 import { withoutSleepCompanion } from "../lib/nav";
-import type { Discipline, DisciplineMode, TargetPeriod, TrackingType } from "../lib/types";
+import type { Discipline, DisciplineFolder, DisciplineMode, TargetPeriod, TrackingType } from "../lib/types";
 import { PageHeader, Pill, SegmentedControl } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
-import { Button, IconButton } from "../components/ui/button";
+import { Button } from "../components/ui/button";
 import { ErrorText, Field, Input, Select, Textarea } from "../components/ui/field";
 import { Sheet } from "../components/ui/sheet";
-import { DISCIPLINE_ICON_NAMES, DisciplineIcon } from "../components/ui/discipline-icon";
+import { DisciplineIcon } from "../components/ui/discipline-icon";
+import { IconPicker } from "../components/ui/icon-picker";
+import { ThemeSelect } from "../components/ui/select-menu";
+import { DisciplineStatCard } from "../components/stats/DisciplineStatCard";
+import {
+  CUSTOM_UNIT_VALUE,
+  TRACKING_TYPE_OPTIONS,
+  UNIT_OPTIONS,
+  defaultUnitFor,
+  previewAmountText,
+  previewValueFor,
+  trackingExample,
+  trackingLabel,
+  unitIsSuggested,
+  unitLabel
+} from "../lib/trackingCatalog";
 import { cn } from "../lib/utils";
-
-const TRACKING_LABELS: Record<TrackingType, string> = {
-  numeric: "Numeric",
-  event: "Event",
-  duration: "Duration",
-  timer: "Timer",
-  custom: "Custom",
-  moment: "Moment of the day"
-};
-
-const TRACKING_HINTS: Record<TrackingType, string> = {
-  numeric: "Track a quantity, like glasses of water or pages read.",
-  event: "Track something that happened, like a meal or a task.",
-  duration: "Record how long something took, in minutes.",
-  timer: "Start and stop a live session.",
-  custom: "A flexible amount plus an optional note.",
-  moment: "Record a time of day, like waking up or going to bed."
-};
 
 const COLORS = ["#7a2ff2", "#2ee6b6", "#f2b544", "#f26f4a", "#4d8df7", "#a78bfa", "#f472b6", "#34d399", "#fb923c"];
 
@@ -40,9 +46,10 @@ const EMPTY_FORM = {
   description: "",
   icon: "sparkles",
   color: "#7a2ff2",
+  folderId: "",
   mode: "build" as DisciplineMode,
   tracking: "numeric" as TrackingType,
-  unit: "units",
+  unit: "pages",
   amount: "1",
   period: "daily" as TargetPeriod,
   daysPerWeek: "",
@@ -51,14 +58,134 @@ const EMPTY_FORM = {
   pastClean: "yes" as "yes" | "no"
 };
 
+function FormPreview({
+  mode,
+  tracking,
+  unit,
+  name
+}: {
+  mode: DisciplineMode;
+  tracking: TrackingType;
+  unit: string;
+  name: string;
+}) {
+  const amountText = previewAmountText(tracking, unit || "units");
+  const sample = previewValueFor(unit);
+  const habit = name.replace(/^quit\s+/i, "").trim() || "habit";
+  const label = unitLabel(tracking, unit) || unit || "units";
+  const previewField = (
+    <div className="flex min-h-[2.4rem] items-center rounded-xl border border-white/[0.08] bg-[#202024] px-3 text-[12px] text-white/85">
+      {tracking === "moment" ? "Today · 9:00 AM" : tracking === "timer" ? "10:00" : tracking === "duration" ? "20" : String(sample)}
+    </div>
+  );
+
+  return (
+    <div role="region" aria-label="Logging form preview" className="rounded-2xl border border-white/[0.07] bg-black/15 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-medium text-white/60">Logging form preview</p>
+        <Pill>{mode === "quit" ? "Log only when it happens" : trackingLabel(tracking)}</Pill>
+      </div>
+      {mode === "quit" ? (
+        <>
+          <p className="mt-2 text-[11px] leading-4 text-white/35">See how logging {habit} looks. Nothing is saved here.</p>
+          <div className="mt-2.5 grid gap-2.5">
+            <div>
+              <p className="mb-1 text-[10.5px] text-white/40">When did it happen</p>
+              <div className="flex min-h-[2.4rem] items-center rounded-xl border border-white/[0.08] bg-[#202024] px-3 text-[12px] text-white/70">Today · 9:00 AM</div>
+            </div>
+            <div>
+              <p className="mb-1 text-[10.5px] text-white/40">Note (optional)</p>
+              <div className="flex min-h-[2.4rem] items-center rounded-xl border border-white/[0.08] bg-[#202024] px-3 text-[11.5px] text-white/30">What happened with {habit}?</div>
+            </div>
+            <div className="flex justify-end">
+              <span className="rounded-xl bg-[#7a2ff2] px-3.5 py-2 text-[11.5px] font-medium text-white">Log {habit}</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-[11px] leading-4 text-white/35">An example of logging with these choices. Nothing is saved here.</p>
+          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+            {tracking === "numeric" || tracking === "custom" ? (
+              <div>
+                <p className="mb-1 text-[10.5px] text-white/40">Amount ({label})</p>
+                {previewField}
+              </div>
+            ) : null}
+            {tracking === "duration" ? (
+              <div>
+                <p className="mb-1 text-[10.5px] text-white/40">Duration (minutes)</p>
+                {previewField}
+              </div>
+            ) : null}
+            {tracking === "moment" || tracking === "event" || tracking === "timer" ? (
+              <div>
+                <p className="mb-1 text-[10.5px] text-white/40">{tracking === "moment" ? "When did it happen" : "When"}</p>
+                {previewField}
+              </div>
+            ) : null}
+            <div>
+              <p className="mb-1 text-[10.5px] text-white/40">Note (optional)</p>
+              <div className="flex min-h-[2.4rem] items-center rounded-xl border border-white/[0.08] bg-[#202024] px-3 text-[11.5px] text-white/30">
+                {tracking === "event" ? "What happened?" : "Anything worth remembering"}
+              </div>
+            </div>
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 text-[10.5px] leading-snug text-white/35">
+              {tracking === "numeric" ? `This example logs ${amountText}.` : tracking === "duration" ? `This example logs ${amountText}.` : tracking === "timer" ? "Start, pause, then save the session." : tracking === "moment" ? "Saves the time you choose." : "Saves one entry."}
+            </p>
+            <span className="rounded-xl bg-[#7a2ff2] px-3.5 py-2 text-[11.5px] font-medium text-white">
+              {tracking === "numeric"
+                ? `Log ${amountText}`
+                : tracking === "duration"
+                  ? `Log ${amountText}`
+                  : tracking === "timer"
+                    ? "Start timer"
+                    : tracking === "moment"
+                      ? "Save this time"
+                      : tracking === "event"
+                        ? `Log ${name.trim() || "entry"}`
+                        : "Save entry"}
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function DisciplinesPage() {
+  const { folderId = "" } = useParams();
+  const navigate = useNavigate();
   const disciplines = useLiveQuery(() => db.disciplines.orderBy("sortOrder").toArray(), [], []);
+  const folders = useLiveQuery(() => db.disciplineFolders.orderBy("sortOrder").toArray(), [], []);
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
+  const books = useLiveQuery(() => db.books.toArray(), [], []);
+  const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [customUnit, setCustomUnit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [folderSheetOpen, setFolderSheetOpen] = useState(false);
+  const [editingFolder, setEditingFolder] = useState<DisciplineFolder | null>(null);
+  const [folderName, setFolderName] = useState("");
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [confirmDeleteFolder, setConfirmDeleteFolder] = useState(false);
+
+  const today = todayKey();
+  const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
+  const selectedFolder = folderId ? folders.find((folder) => folder.id === folderId) ?? null : null;
+  const folderMissing = Boolean(folderId) && folders.length > 0 && !selectedFolder;
+  const allDisciplines = withoutSleepCompanion(disciplines);
+  const inView = folderId ? allDisciplines.filter((discipline) => discipline.folderId === folderId) : allDisciplines;
+  const activeInView = inView.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+  const recent = lastNDays(30);
+  const from = recent[0]!;
+  const grouped = useMemo(() => groupByDate(activities), [activities]);
+  const booksCompleted = books.filter((book) => book.status === "completed").length;
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -70,7 +197,8 @@ export function DisciplinesPage() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ ...EMPTY_FORM, startedOn: todayKey() });
+    setForm({ ...EMPTY_FORM, folderId: selectedFolder?.id ?? "", startedOn: todayKey() });
+    setCustomUnit(false);
     setError(null);
     setFormOpen(true);
   };
@@ -85,9 +213,10 @@ export function DisciplinesPage() {
       description: discipline.description,
       icon: discipline.icon,
       color: discipline.color,
+      folderId: discipline.folderId ?? "",
       mode: disciplineMode(discipline),
-      tracking: discipline.tracking,
-      unit: discipline.unit,
+      tracking: quit ? "numeric" : discipline.tracking,
+      unit: quit ? "pages" : discipline.unit,
       amount: String(target.amount),
       period: target.period,
       daysPerWeek: target.daysPerWeek != null ? String(target.daysPerWeek) : "",
@@ -95,13 +224,22 @@ export function DisciplinesPage() {
       startedOn: startKey,
       pastClean: "yes"
     });
+    setCustomUnit(!quit && !unitIsSuggested(discipline.tracking, discipline.unit));
     setError(null);
     setFormOpen(true);
+  };
+
+  const changeTracking = (tracking: TrackingType) => {
+    setForm((current) => ({ ...current, tracking, unit: defaultUnitFor(tracking) }));
+    setCustomUnit(false);
   };
 
   const save = async () => {
     setError(null);
     try {
+      if (form.mode === "build" && customUnit && !form.unit.trim()) {
+        throw new Error("Enter a custom unit or choose one from the list.");
+      }
       const quitting = form.mode === "quit";
       const today = todayKey();
       let startedOn: string | null = null;
@@ -111,7 +249,6 @@ export function DisciplinesPage() {
         } else {
           const picked = form.startedOn || today;
           if (picked > today) throw new Error("The start date cannot be in the future.");
-          // Past days count as clean only when the user confirmed they were habit-free.
           startedOn = picked < today && form.pastClean === "no" ? today : picked;
         }
       }
@@ -120,6 +257,7 @@ export function DisciplinesPage() {
         description: form.description,
         icon: form.icon,
         color: form.color,
+        folderId: form.folderId || null,
         mode: editing ? undefined : form.mode,
         tracking: quitting ? ("event" as TrackingType) : form.tracking,
         unit: quitting ? "log" : form.unit,
@@ -141,7 +279,6 @@ export function DisciplinesPage() {
     try {
       const next = !discipline.enabled;
       await setDisciplineEnabled(discipline.id, next);
-      // Sleep and wake up are one section, so they turn on and off together.
       if (discipline.id === "sleep") await setDisciplineEnabled("wake", next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update that discipline.");
@@ -162,11 +299,94 @@ export function DisciplinesPage() {
     }
   };
 
+  const openNewFolder = () => {
+    setEditingFolder(null);
+    setFolderName("");
+    setFolderError(null);
+    setFolderSheetOpen(true);
+  };
+
+  const openRenameFolder = (folder: DisciplineFolder) => {
+    setEditingFolder(folder);
+    setFolderName(folder.name);
+    setFolderError(null);
+    setFolderSheetOpen(true);
+  };
+
+  const saveFolder = async () => {
+    setFolderError(null);
+    try {
+      if (editingFolder) {
+        await updateDisciplineFolder(editingFolder.id, folderName);
+        setFolderSheetOpen(false);
+      } else {
+        const folder = await createDisciplineFolder(folderName);
+        setFolderSheetOpen(false);
+        navigate(`/disciplines/folder/${folder.id}`);
+      }
+    } catch (err) {
+      setFolderError(err instanceof Error ? err.message : "Could not save that folder.");
+    }
+  };
+
+  const removeFolder = async () => {
+    if (!selectedFolder) return;
+    if (!confirmDeleteFolder) {
+      setConfirmDeleteFolder(true);
+      return;
+    }
+    try {
+      await deleteDisciplineFolder(selectedFolder.id);
+      setConfirmDeleteFolder(false);
+      navigate("/disciplines");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete that folder.");
+    }
+  };
+
+  const folderSheet = (
+    <Sheet
+      open={folderSheetOpen}
+      onClose={() => setFolderSheetOpen(false)}
+      title={editingFolder ? `Rename ${editingFolder.name}` : "New folder"}
+      description={editingFolder ? "The folder name changes. Disciplines inside it stay the same." : "Group disciplines like Health, Learning, or Habits to Quit."}
+      footer={
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setFolderSheetOpen(false)}>Cancel</Button>
+          <Button size="sm" onClick={() => void saveFolder()}>{editingFolder ? "Save name" : "Create folder"}</Button>
+        </div>
+      }
+    >
+      <Field label="Folder name">
+        <Input
+          autoFocus
+          maxLength={60}
+          value={folderName}
+          placeholder="Health"
+          onChange={(event) => setFolderName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void saveFolder();
+          }}
+        />
+      </Field>
+      <ErrorText>{folderError}</ErrorText>
+    </Sheet>
+  );
+
+  if (folderMissing) {
+    return (
+      <div className="space-y-5">
+        <PageHeader eyebrow="Disciplines" title="Folder not found" description="That folder may have been deleted. Your disciplines are still in All Disciplines." />
+        <Link to="/disciplines" className="inline-flex text-[12.5px] font-medium text-[#b98cff] hover:text-white">Open All Disciplines</Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Your systems"
-        title="Disciplines"
+        eyebrow={selectedFolder ? "Folder progress" : "Your systems"}
+        title={selectedFolder ? selectedFolder.name : "Disciplines"}
         description="Everything you track lives here. Build a habit or quit one, and turn any of them on or off."
         action={
           <Button size="sm" onClick={openCreate}>
@@ -175,105 +395,202 @@ export function DisciplinesPage() {
         }
       />
 
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Discipline folders">
+        <Link
+          to="/disciplines"
+          className={cn(
+            "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
+            !folderId
+              ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/15 text-white"
+              : "border-white/[0.08] bg-white/[0.02] text-white/45 hover:text-white"
+          )}
+        >
+          All Disciplines
+        </Link>
+        {folders.map((folder) => (
+          <Link
+            key={folder.id}
+            to={`/disciplines/folder/${folder.id}`}
+            className={cn(
+              "inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
+              folderId === folder.id
+                ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/15 text-white"
+                : "border-white/[0.08] bg-white/[0.02] text-white/45 hover:text-white"
+            )}
+          >
+            <Folder size={12} className="shrink-0" />
+            <span className="break-words">{folder.name}</span>
+          </Link>
+        ))}
+        <button
+          type="button"
+          onClick={openNewFolder}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-white/[0.12] px-3 py-1.5 text-[11.5px] font-medium text-white/40 transition-colors hover:border-[#7a2ff2]/40 hover:text-white"
+        >
+          <FolderPlus size={13} /> New folder
+        </button>
+      </div>
+
+      {selectedFolder ? (
+        <Card className="flex flex-wrap items-center justify-between gap-2 p-3.5">
+          <div className="min-w-0 flex-1 basis-[12rem]">
+            <p className="break-words text-[12.5px] font-medium leading-snug text-white/80">{selectedFolder.name}</p>
+            <p className="mt-0.5 break-words text-[10.5px] leading-snug text-white/35">
+              {inView.length} {inView.length === 1 ? "discipline" : "disciplines"}. Moving a discipline here keeps its logs, history and streaks.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={() => openRenameFolder(selectedFolder)}>
+              <Pencil size={13} /> Rename
+            </Button>
+            <Button size="sm" variant={confirmDeleteFolder ? "danger" : "ghost"} onClick={() => void removeFolder()}>
+              <Trash2 size={13} /> {confirmDeleteFolder ? "Confirm delete folder" : "Delete folder"}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      <section>
+        <SectionHeader
+          title={selectedFolder ? `${selectedFolder.name} progress` : "All disciplines progress"}
+          description="Each discipline uses its own tracking rules and units. Open one to see its full history and streak."
+          action={<Pill>{activeInView.length} active · 30 days</Pill>}
+          className="mb-3"
+        />
+        {activeInView.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {activeInView.map((discipline) => (
+              <DisciplineStatCard
+                key={discipline.id}
+                discipline={discipline}
+                activities={activities}
+                grouped={grouped}
+                from={from}
+                today={today}
+                days={30}
+                weekStartsOn={weekStartsOn}
+                booksCompleted={booksCompleted}
+              />
+            ))}
+          </div>
+        ) : (
+          <Card className="border-dashed px-4 py-6 text-center">
+            <p className="text-[12px] leading-5 text-white/40">
+              {selectedFolder ? "No active disciplines in this folder yet. Add one here, or move an existing discipline into it." : "No active disciplines yet. Create one to start tracking."}
+            </p>
+          </Card>
+        )}
+      </section>
+
       <Card className="border-white/[0.06] bg-white/[0.02] p-4">
         <SectionHeader
           title="Start with what you have"
           description="Water, meals, meditation, reading, exercise and sleep are ready to use. Sleep holds both bedtime and wake up. You can rename them, change their target, or add your own habit."
         />
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {Object.entries(TRACKING_LABELS).map(([value, label]) => (
-            <Pill key={value} className="border-transparent bg-white/[0.04] text-white/45">{label}</Pill>
+          {TRACKING_TYPE_OPTIONS.map((option) => (
+            <Pill key={option.value} className="border-transparent bg-white/[0.04] text-white/45">{option.label}</Pill>
           ))}
         </div>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {withoutSleepCompanion(disciplines).map((discipline) => {
-          const target = targetForDate(discipline, "9999-12-31");
-          const quitting = isQuitDiscipline(discipline);
-          const count = counts.get(discipline.id) ?? 0;
-          const disabled = !discipline.enabled || Boolean(discipline.archivedAt);
-          return (
-            <Card key={discipline.id} className={cn("flex flex-col p-4 transition-opacity", disabled && "opacity-55")}>
-              <div className="flex items-start gap-2.5">
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: `${discipline.color}1a`, color: discipline.color }}
-                >
-                  <DisciplineIcon name={discipline.icon} size={17} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-[14px] font-medium leading-snug text-white/90">{discipline.name}</p>
-                  <p className="mt-0.5 break-words text-[11px] leading-4 text-white/35">
-                    {discipline.id === "sleep" ? "Bedtime and wake up, together." : discipline.description || "No description"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={!disabled}
-                  aria-label={`${disabled ? "Enable" : "Disable"} ${discipline.name}`}
-                  onClick={() => void toggle(discipline)}
-                  className={cn(
-                    "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors duration-200 ease-[var(--ease-soft)]",
-                    !disabled ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/80" : "border-white/[0.12] bg-white/[0.06]"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-[left] duration-200 ease-[var(--ease-soft)]",
-                      !disabled ? "left-[1.15rem]" : "left-0.5"
+      <section>
+        <SectionHeader
+          title={selectedFolder ? `Disciplines in ${selectedFolder.name}` : "Manage disciplines"}
+          description="Edit targets, choose a folder, or turn a discipline on and off."
+          className="mb-3"
+        />
+        {inView.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {inView.map((discipline) => {
+              const target = targetForDate(discipline, "9999-12-31");
+              const quitting = isQuitDiscipline(discipline);
+              const count = counts.get(discipline.id) ?? 0;
+              const disabled = !discipline.enabled || Boolean(discipline.archivedAt);
+              const folder = folders.find((item) => item.id === discipline.folderId);
+              return (
+                <Card key={discipline.id} className={cn("flex flex-col p-4 transition-opacity", disabled && "opacity-55")}>
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                      style={{ backgroundColor: `${discipline.color}1a`, color: discipline.color }}
+                    >
+                      <DisciplineIcon name={discipline.icon} size={17} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-[14px] font-medium leading-snug text-white/90">{discipline.name}</p>
+                      <p className="mt-0.5 break-words text-[11px] leading-4 text-white/35">
+                        {discipline.id === "sleep" ? "Bedtime and wake up, together." : discipline.description || "No description"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!disabled}
+                      aria-label={`${disabled ? "Enable" : "Disable"} ${discipline.name}`}
+                      onClick={() => void toggle(discipline)}
+                      className={cn(
+                        "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors duration-200 ease-[var(--ease-soft)]",
+                        !disabled ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/80" : "border-white/[0.12] bg-white/[0.06]"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-[left] duration-200 ease-[var(--ease-soft)]",
+                          !disabled ? "left-[1.15rem]" : "left-0.5"
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {quitting ? <Pill tone="warning">Quit a habit</Pill> : <Pill>{trackingLabel(discipline.tracking)}</Pill>}
+                    <Pill>{discipline.kind === "builtin" ? "Built-in" : "Custom"}</Pill>
+                    {folder ? <Pill><Folder size={9} /> {folder.name}</Pill> : null}
+                    <Pill>{count} {quitting ? (count === 1 ? "log" : "logs") : count === 1 ? "entry" : "entries"}</Pill>
+                  </div>
+
+                  <p className="mt-3 text-[11.5px] text-white/45">
+                    {quitting ? (
+                      <>
+                        <span className="text-white/30">Goal · </span>
+                        Log only when it happens. Days without a log count as clean · since {formatDate(quitStartKey(discipline))}
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-white/30">Target · </span>
+                        {targetLabel(target)}
+                        {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
+                      </>
                     )}
-                  />
-                </button>
-              </div>
+                  </p>
 
-              {/* Metadata stays grey. Colour is kept for state, not for tags. */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {quitting ? (
-                  <Pill tone="warning">Quit a habit</Pill>
-                ) : (
-                  <Pill>{TRACKING_LABELS[discipline.tracking]}</Pill>
-                )}
-                <Pill>{discipline.kind === "builtin" ? "Built-in" : "Custom"}</Pill>
-                <Pill>{count} {quitting ? (count === 1 ? "log" : "logs") : count === 1 ? "entry" : "entries"}</Pill>
-              </div>
-
-              <p className="mt-3 text-[11.5px] text-white/45">
-                {quitting ? (
-                  <>
-                    <span className="text-white/30">Goal · </span>
-                    Log only when it happens. Days without a log count as clean · since {formatDate(quitStartKey(discipline))}
-                  </>
-                ) : (
-                  <>
-                    <span className="text-white/30">Target · </span>
-                    {targetLabel(target)}
-                    {target.daysPerWeek ? ` · ${target.daysPerWeek} days a week` : ""}
-                  </>
-                )}
-              </p>
-
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-                <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>
-                  <Pencil size={13} /> Edit
-                </Button>
-                {discipline.kind === "custom" ? (
-                  <Button
-                    size="sm"
-                    variant={confirmDeleteId === discipline.id ? "danger" : "ghost"}
-                    onClick={() => void remove(discipline)}
-                  >
-                    <Trash2 size={13} /> {confirmDeleteId === discipline.id ? "Confirm delete" : "Delete"}
-                  </Button>
-                ) : (
-                  <span className="pr-1 text-[9.5px] text-white/20">Editable defaults</span>
-                )}
-              </div>
-            </Card>
-          );
-        })}
-      </div>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                    <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>
+                      <Pencil size={13} /> Edit
+                    </Button>
+                    {discipline.kind === "custom" ? (
+                      <Button
+                        size="sm"
+                        variant={confirmDeleteId === discipline.id ? "danger" : "ghost"}
+                        onClick={() => void remove(discipline)}
+                      >
+                        <Trash2 size={13} /> {confirmDeleteId === discipline.id ? "Confirm delete" : "Delete"}
+                      </Button>
+                    ) : (
+                      <span className="pr-1 text-[9.5px] text-white/20">Editable defaults</span>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <Card className="border-dashed px-4 py-6 text-center">
+            <p className="text-[12px] leading-5 text-white/40">No disciplines here yet. Use New discipline to add the first one.</p>
+          </Card>
+        )}
+      </section>
 
       <ErrorText>{error && !formOpen ? error : undefined}</ErrorText>
 
@@ -302,9 +619,7 @@ export function DisciplinesPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {editing ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 sm:col-span-2">
-              <p className="text-[11px] leading-4 text-white/45">
-                Goal · Mode is chosen when you create a discipline.
-              </p>
+              <p className="text-[11px] leading-4 text-white/45">Goal · Mode is chosen when you create a discipline.</p>
               <Pill tone={form.mode === "quit" ? "warning" : "neutral"}>
                 {form.mode === "quit" ? "Quit a habit" : "Build a habit"}
               </Pill>
@@ -328,17 +643,62 @@ export function DisciplinesPage() {
           <Field label="Description" className="sm:col-span-2">
             <Textarea rows={2} value={form.description} placeholder={form.mode === "quit" ? "Why you want to stop" : "Why this matters to you"} maxLength={140} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           </Field>
+          <Field label="Folder" className="sm:col-span-2" hint="Folders only group disciplines. Logs, history and streaks stay with the discipline.">
+            <Select value={form.folderId} onChange={(event) => setForm({ ...form, folderId: event.target.value })}>
+              <option value="">No folder</option>
+              {folders.map((folder) => (
+                <option key={folder.id} value={folder.id}>{folder.name}</option>
+              ))}
+            </Select>
+          </Field>
+
           {form.mode === "build" ? (
             <>
-              <Field label="Tracking" hint={TRACKING_HINTS[form.tracking]}>
-                <Select value={form.tracking} onChange={(event) => setForm({ ...form, tracking: event.target.value as TrackingType })}>
-                  {Object.entries(TRACKING_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </Select>
+              <Field label="Tracking type">
+                <ThemeSelect
+                  label="Tracking type"
+                  value={form.tracking}
+                  options={TRACKING_TYPE_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                    description: option.example
+                  }))}
+                  onChange={(value) => changeTracking(value as TrackingType)}
+                  hint={trackingExample(form.tracking)}
+                />
               </Field>
-              <Field label="Unit" hint="Shown in stats, e.g. ml, pages, reps, sessions.">
-                <Input value={form.unit} maxLength={12} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
+              <Field label="Unit">
+                <ThemeSelect
+                  label="Unit"
+                  value={customUnit ? CUSTOM_UNIT_VALUE : form.unit}
+                  options={[
+                    ...UNIT_OPTIONS[form.tracking].map((option) => ({ value: option.value, label: option.label })),
+                    { value: CUSTOM_UNIT_VALUE, label: "Custom unit", description: "Type your own short unit" }
+                  ]}
+                  onChange={(value) => {
+                    if (value === CUSTOM_UNIT_VALUE) {
+                      setCustomUnit(true);
+                      setForm((current) => ({
+                        ...current,
+                        unit: unitIsSuggested(current.tracking, current.unit) ? "" : current.unit
+                      }));
+                    } else {
+                      setCustomUnit(false);
+                      setForm((current) => ({ ...current, unit: value }));
+                    }
+                  }}
+                  hint={customUnit ? "Type the unit shown in logs and stats." : "Shown in logs, stats and targets."}
+                />
+                {customUnit ? (
+                  <Input
+                    className="mt-2"
+                    value={form.unit}
+                    maxLength={20}
+                    placeholder="e.g. cups, chapters, laps"
+                    aria-label="Custom unit"
+                    onChange={(event) => setForm({ ...form, unit: event.target.value })}
+                  />
+                ) : null}
               </Field>
               <Field label="Target amount">
                 <Input type="number" min="0" inputMode="decimal" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
@@ -352,6 +712,9 @@ export function DisciplinesPage() {
               <Field label="Days per week (optional)" hint="For flexible weekly targets, like 4 workouts a week.">
                 <Input type="number" min="1" max="7" inputMode="numeric" value={form.daysPerWeek} placeholder="—" onChange={(event) => setForm({ ...form, daysPerWeek: event.target.value })} />
               </Field>
+              <div className="sm:col-span-2">
+                <FormPreview mode="build" tracking={form.tracking} unit={form.unit} name={form.name} />
+              </div>
             </>
           ) : (
             <>
@@ -404,8 +767,12 @@ export function DisciplinesPage() {
                   ) : null}
                 </>
               ) : null}
+              <div className="sm:col-span-2">
+                <FormPreview mode="quit" tracking="event" unit="log" name={form.name} />
+              </div>
             </>
           )}
+
           <Field label="Accent colour">
             <div className="flex flex-wrap gap-1.5 pt-1">
               {COLORS.map((color) => (
@@ -422,27 +789,12 @@ export function DisciplinesPage() {
             </div>
           </Field>
           <Field label="Icon" className="sm:col-span-2">
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {DISCIPLINE_ICON_NAMES.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={name}
-                  aria-pressed={form.icon === name}
-                  onClick={() => setForm({ ...form, icon: name })}
-                  className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-lg border transition-colors",
-                    form.icon === name ? "border-white/30 bg-white/[0.10] text-white" : "border-white/[0.06] bg-white/[0.02] text-white/45 hover:text-white/80"
-                  )}
-                >
-                  <DisciplineIcon name={name} size={15} />
-                </button>
-              ))}
-            </div>
+            <IconPicker value={form.icon} onChange={(icon) => setForm({ ...form, icon })} />
           </Field>
         </div>
         <ErrorText>{error && formOpen ? error : undefined}</ErrorText>
       </Sheet>
+      {folderSheet}
     </div>
   );
 }

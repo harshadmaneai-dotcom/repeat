@@ -56,6 +56,7 @@ export function validateDisciplineInput(input: {
   daysPerWeek: number | null;
   mode?: string;
   startedOn?: string | null;
+  folderId?: string | null;
 }) {
   const name = requireText(input.name, "Name", 60);
   const mode = input.mode === "quit" ? "quit" : "build";

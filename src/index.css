@@ -182,13 +182,46 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Timeline entries keep the time and icon beside the text when there is room,
-   and move them above the text when the row gets tight. */
-.timeline-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.375rem 0.75rem; }
-.timeline-meta { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 0.625rem; }
-.timeline-body { flex: 1 1 11rem; min-width: 0; }
-[data-text-scale="large"] .timeline-meta,
-[data-text-scale="xlarge"] .timeline-meta { flex-basis: 100%; }
+/* One shared grid for the whole timeline: widest timestamp, marker rail, then content.
+   Every row inherits the same tracks, so times stay right-aligned and markers line up. */
+.timeline-list {
+  display: grid;
+  grid-template-columns: auto 1.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
+  align-items: start;
+}
+.timeline-list > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  min-width: 0;
+}
+.timeline-entry {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  min-width: 0;
+}
+.timeline-time {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  padding-top: 0.35rem;
+}
+.timeline-marker { display: flex; min-width: 0; flex-direction: column; align-items: center; }
+.timeline-body { min-width: 0; }
+.timeline-gap { align-items: center; font-size: 0.625rem; color: rgba(255, 255, 255, 0.25); }
+.timeline-gap-line { display: block; width: 1px; height: 0.75rem; margin: 0 auto; background: rgba(255, 255, 255, 0.10); }
+.timeline-gap-label { min-width: 0; line-height: 1.35; }
+
+/* Modal footer keeps clear of the gesture bar, but not of an open keyboard. */
+.sheet-footer { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+.sheet-dialog[data-keyboard="true"] .sheet-footer { padding-bottom: 1rem; }
+.sheet-dialog[data-keyboard="true"] { border-radius: 24px 24px 0 0; }
 
 /* At the largest accessibility text size, four tab labels no longer fit. Two rows keep them whole. */
 [data-text-scale="xlarge"] .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

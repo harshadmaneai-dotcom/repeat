@@ -16,6 +16,14 @@ export interface TargetRevision {
   mode?: DisciplineMode;
 }
 
+export interface DisciplineFolder {
+  id: string;
+  name: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Discipline {
   id: string;
   name: string;
@@ -24,6 +32,8 @@ export interface Discipline {
   color: string;
   tracking: TrackingType;
   kind: "builtin" | "custom";
+  /** Optional folder. Folders only group disciplines; logs always stay on the discipline. */
+  folderId?: string | null;
   /** "build" is the default for existing disciplines. Quit habits only log slips. */
   mode?: DisciplineMode;
   /** Local date (YYYY-MM-DD) tracking began. Used by quit habits. */
@@ -124,10 +134,16 @@ export interface Tombstone {
   deletedAt: string;
 }
 
+export interface QuickLogSettings {
+  order: string[];
+  hidden: string[];
+}
+
 export interface AppSettings {
   weekStart: "monday" | "sunday";
   schemaVersion: number;
   lastBackupAt: string | null;
+  quickLog: QuickLogSettings;
 }
 
 export interface NewActivity {
