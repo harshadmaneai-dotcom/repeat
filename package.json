@@ -57,6 +57,7 @@
     "vitest": "^3.2.4"
   },
   "build": {
+    "compression": "maximum",
     "appId": "app.repeat.tracker",
     "productName": "Kivo",
     "directories": {
