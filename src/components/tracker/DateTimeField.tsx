@@ -121,7 +121,7 @@ export function DateTimeField({
         type="button"
         onClick={openPicker}
         aria-label={label}
-        className="field flex flex-wrap items-center justify-between gap-2 text-left transition-colors hover:border-white/20"
+        className="field pressable flex flex-wrap items-center justify-between gap-2 text-left transition-colors hover:border-white/20"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <CalendarDays size={15} className="shrink-0 text-white/35" />
@@ -140,7 +140,7 @@ export function DateTimeField({
               onClick={() => pickDay(key)}
               aria-pressed={active}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                "pressable rounded-full border px-2.5 py-1 text-[11px] transition-colors",
                 active
                   ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/15 font-medium text-white"
                   : "border-white/[0.08] bg-white/[0.03] text-white/55 hover:border-[#7a2ff2]/40 hover:text-white"
@@ -153,7 +153,7 @@ export function DateTimeField({
         <button
           type="button"
           onClick={openPicker}
-          className="rounded-full border border-dashed border-white/[0.12] px-2.5 py-1 text-[11px] text-white/40 transition-colors hover:border-[#7a2ff2]/40 hover:text-white/80"
+          className="pressable rounded-full border border-dashed border-white/[0.12] px-2.5 py-1 text-[11px] text-white/40 transition-colors hover:border-[#7a2ff2]/40 hover:text-white/80"
         >
           Older day…
         </button>
@@ -188,7 +188,7 @@ export function DateTimeField({
               key={chip.label}
               type="button"
               onClick={chip.onClick}
-              className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-white/65 transition-colors hover:border-[#7a2ff2]/40 hover:text-white"
+              className="pressable rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[12px] text-white/65 transition-colors hover:border-[#7a2ff2]/40 hover:text-white"
             >
               {chip.label}
             </button>
@@ -201,7 +201,7 @@ export function DateTimeField({
               type="button"
               aria-label="Previous month"
               onClick={() => setMonth((current) => addMonths(current, -1))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/[0.07] hover:text-white"
+              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/[0.07] hover:text-white"
             >
               <ChevronLeft size={16} />
             </button>
@@ -210,7 +210,7 @@ export function DateTimeField({
               type="button"
               aria-label="Next month"
               onClick={() => setMonth((current) => addMonths(current, 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/[0.07] hover:text-white"
+              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/[0.07] hover:text-white"
             >
               <ChevronRight size={16} />
             </button>
@@ -234,7 +234,7 @@ export function DateTimeField({
                   aria-label={`${formatDate(day.key)}${day.isToday ? ", today" : ""}`}
                   aria-pressed={selected}
                   className={cn(
-                    "flex min-h-9 min-w-0 items-center justify-center rounded-xl px-0.5 py-1 text-[12px] leading-none transition-colors",
+                    "pressable flex min-h-9 min-w-0 items-center justify-center rounded-xl px-0.5 py-1 text-[12px] leading-none transition-colors",
                     selected
                       ? "bg-[#7a2ff2] font-semibold text-white"
                       : day.inMonth
@@ -261,7 +261,7 @@ export function DateTimeField({
                 type="button"
                 aria-label="Earlier hour"
                 onClick={() => setHour(draft.hour - 1)}
-                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
+                className="pressable flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
               >
                 <Minus size={13} />
               </button>
@@ -271,7 +271,7 @@ export function DateTimeField({
                 aria-label="Later hour"
                 onClick={() => setHour(draft.hour + 1)}
                 disabled={isFutureTime(draft.hour + 1, draft.minute)}
-                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
+                className="pressable flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
               >
                 <Plus size={13} />
               </button>
@@ -284,7 +284,7 @@ export function DateTimeField({
                 type="button"
                 aria-label="Earlier minute"
                 onClick={() => setMinute(draft.minute - 1)}
-                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
+                className="pressable flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
               >
                 <Minus size={13} />
               </button>
@@ -294,7 +294,7 @@ export function DateTimeField({
                 aria-label="Later minute"
                 onClick={() => setMinute(draft.minute + 1)}
                 disabled={isFutureTime(draft.hour, draft.minute + 1)}
-                className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
+                className="pressable flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-25"
               >
                 <Plus size={13} />
               </button>
@@ -311,7 +311,7 @@ export function DateTimeField({
                   aria-pressed={meridiem === option}
                   onClick={() => setMeridiem(option)}
                   className={cn(
-                    "flex-1 rounded-lg py-1.5 text-[11.5px] font-medium transition-colors",
+                    "pressable flex-1 rounded-lg py-1.5 text-[11.5px] font-medium transition-colors",
                     meridiem === option ? "bg-white/[0.12] text-white" : "text-white/40 hover:text-white/70"
                   )}
                 >

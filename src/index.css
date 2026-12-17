@@ -28,6 +28,17 @@
 }
 
 :root {
+  --color-sheet: #1a1a1e;
+  --color-sheet-border: rgba(255, 255, 255, 0.08);
+  --color-sheet-foreground: #f4f4f5;
+  --color-input-surface: #202024;
+  --color-text-muted: #9a9aa3;
+  --color-text-subtle: #6f6f78;
+  --color-focus: #7a2ff2;
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 220ms;
+  --ease-motion: cubic-bezier(0.22, 1, 0.36, 1);
   --primary: #7a2ff2;
   --violet: #7a2ff2;
   --mint: #2ee6b6;
@@ -121,6 +132,60 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Search input with a real grid row. The icon, text and clear action never overlap. */
+.search-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.55rem 0 0.8rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--color-input-surface);
+  color: var(--color-sheet-foreground);
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.search-field.has-clear { grid-template-columns: auto minmax(0, 1fr) auto; }
+.search-field:focus-within {
+  border-color: color-mix(in srgb, var(--color-focus) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 16%, transparent);
+}
+.search-field-icon { width: 1rem; height: 1rem; flex: none; color: var(--color-text-subtle); }
+.search-field:focus-within .search-field-icon { color: color-mix(in srgb, var(--color-sheet-foreground) 70%, transparent); }
+.search-field-input {
+  width: 100%;
+  min-width: 0;
+  height: 2.7rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--color-sheet-foreground);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  outline: none;
+}
+.search-field-input::placeholder { color: var(--color-text-subtle); }
+.search-field-input::-webkit-search-cancel-button,
+.search-field-input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.search-field-clear {
+  display: inline-flex;
+  width: 1.9rem;
+  height: 1.9rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) var(--ease-motion);
+}
+.search-field-clear:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-sheet-foreground); }
+.search-field-clear:active { transform: scale(0.9); }
 
 
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bottom-nav-height, 4.75rem) + 1.25rem); }
@@ -220,25 +285,53 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
 
 /* Modal footer keeps clear of the gesture bar, but not of an open keyboard. */
 .sheet-footer { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
-.sheet-dialog[data-keyboard="true"] .sheet-footer { padding-bottom: 1rem; }
+.sheet-dialog[data-keyboard="true"] .sheet-footer { padding-bottom: 0.85rem; }
 .sheet-dialog[data-keyboard="true"] { border-radius: 24px 24px 0 0; }
+.sheet-dialog[data-keyboard="true"] .sheet-header { max-height: 26%; padding-top: 0.75rem; padding-bottom: 0.65rem; }
+.sheet-dialog[data-keyboard="true"] .sheet-description { display: none; }
+.sheet-dialog[data-keyboard="true"] .sheet-body { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+
+/* Sheets and menus transition transform and opacity only. Height changes from the
+   keyboard are applied directly, so opening or closing the keyboard never replays motion. */
+.sheet-backdrop { opacity: 1; transition: opacity var(--motion-base) var(--ease-motion); }
+.sheet-backdrop[data-state="closed"] { opacity: 0; pointer-events: none; }
+.sheet-dialog {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--motion-slow) var(--ease-motion), transform var(--motion-slow) var(--ease-motion);
+}
+.sheet-dialog[data-state="closed"] { opacity: 0; transform: translateY(14px) scale(0.995); pointer-events: none; }
+
+.menu-surface {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--motion-fast) var(--ease-motion), transform var(--motion-fast) var(--ease-motion);
+  transform-origin: top center;
+}
+.menu-surface[data-state="closed"] { opacity: 0; transform: translateY(-4px) scale(0.97); pointer-events: none; }
+
+.pressable {
+  touch-action: manipulation;
+  transition: transform var(--motion-fast) var(--ease-motion), background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.pressable:active:not(:disabled) { transform: scale(0.975); }
 
 /* At the largest accessibility text size, four tab labels no longer fit. Two rows keep them whole. */
 [data-text-scale="xlarge"] .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 :root {
-  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: var(--ease-motion);
 }
 
 /* Sheets rise the last few pixels into place. Slow enough to read as weight, not as a bounce. */
 @keyframes sheet-in { from { opacity: 0; transform: translateY(14px) scale(0.995); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.animate-sheet { animation: sheet-in 300ms var(--ease-soft); }
+.animate-sheet { animation: sheet-in var(--motion-slow) var(--ease-motion); }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.animate-fade { animation: fade-in 220ms var(--ease-soft); }
+.animate-fade { animation: fade-in var(--motion-base) var(--ease-motion); }
 
 /* Page change: a short rise so the new screen feels like it arrived. */
-@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-.animate-page { animation: page-in 320ms var(--ease-soft); }
+@keyframes page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.animate-page { animation: page-in var(--motion-base) var(--ease-motion); }
 
 /* Bars grow from their base, one after another. */
 @keyframes bar-grow { from { opacity: 0; transform: scaleY(0.12); } to { opacity: 1; transform: scaleY(1); } }
@@ -252,8 +345,8 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
 .progress-fill { transition: width 520ms var(--ease-soft), background-color 320ms var(--ease-soft); }
 
 /* List items arriving one after another. Set animation-delay inline. */
-@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-.animate-rise { animation: rise-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.animate-rise { animation: rise-in var(--motion-slow) var(--ease-motion) both; }
 
 @keyframes pop-in { 0% { opacity: 0; transform: scale(0.94); } 60% { opacity: 1; transform: scale(1.03); } 100% { opacity: 1; transform: scale(1); } }
 .animate-pop { animation: pop-in 260ms ease-out; }
@@ -270,5 +363,10 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
   .animate-dot,
   .animate-bar-grow,
   .animate-soft-pulse { animation: none; }
-  *, *::before, *::after { transition-duration: 1ms !important; }
+  *, *::before, *::after { transition-duration: 1ms !important; scroll-behavior: auto !important; }
+  .pressable:active:not(:disabled),
+  .pressable:active { transform: none !important; }
+  .sheet-dialog[data-state="closed"],
+  .sheet-backdrop[data-state="closed"],
+  .menu-surface[data-state="closed"] { transform: none !important; opacity: 0; }
 }

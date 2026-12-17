@@ -2,6 +2,8 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useKeyboardViewport } from "../../lib/keyboard";
+import { MOTION, usePresence } from "../../lib/motion";
 
 export interface SelectOption {
   value: string;
@@ -32,7 +34,9 @@ export function ThemeSelect({
 }) {
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(0);
-  const [position, setPosition] = React.useState({ left: 0, top: 0, width: 260, maxHeight: 280 });
+  const { mounted, state } = usePresence(open, MOTION.menuExit);
+  const viewport = useKeyboardViewport(open);
+  const [position, setPosition] = React.useState({ left: 0, top: 0, width: 260, maxHeight: 280, origin: "top center" });
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const typeahead = React.useRef({ text: "", at: 0 });
@@ -43,21 +47,23 @@ export function ThemeSelect({
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
-    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const viewportWidth = window.innerWidth;
+    const viewportTop = viewport.top;
+    const viewportBottom = viewport.top + viewport.height;
     const left = Math.max(8, Math.min(rect.left, viewportWidth - Math.min(Math.max(rect.width, 220), viewportWidth - 16) - 8));
     const width = Math.min(Math.max(rect.width, 220), viewportWidth - left - 8);
-    const below = viewportHeight - rect.bottom - 10;
-    const above = rect.top - 10;
+    const below = viewportBottom - rect.bottom - 10;
+    const above = rect.top - viewportTop - 10;
     const placeAbove = below < 200 && above > below;
     const maxHeight = Math.max(120, Math.min(300, (placeAbove ? above : below) - 4));
     setPosition({
       left,
       width,
       maxHeight,
-      top: placeAbove ? Math.max(8, rect.top - maxHeight - 6) : rect.bottom + 6
+      top: placeAbove ? Math.max(viewportTop + 8, rect.top - maxHeight - 6) : rect.bottom + 6,
+      origin: placeAbove ? "bottom center" : "top center"
     });
-  }, []);
+  }, [viewport.height, viewport.top]);
 
   const close = React.useCallback(() => {
     setOpen(false);
@@ -79,19 +85,18 @@ export function ThemeSelect({
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onResize = () => setOpen(false);
     const onScroll = () => positionMenu();
     document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("resize", onResize);
-    window.visualViewport?.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("resize", onResize);
-      window.visualViewport?.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [open, positionMenu, selectedIndex]);
+
+  React.useEffect(() => {
+    if (open) positionMenu();
+  }, [open, positionMenu, viewport.height, viewport.top]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -156,7 +161,7 @@ export function ThemeSelect({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onKeyDown}
-        className="field flex min-h-[2.75rem] w-full min-w-0 items-center justify-between gap-2 text-left"
+        className="field pressable flex min-h-[2.75rem] w-full min-w-0 items-center justify-between gap-2 text-left"
       >
         <span className="min-w-0 flex-1">
           <span className="block break-words text-[13px] leading-snug text-white/90">{selected?.label ?? placeholder}</span>
@@ -164,24 +169,26 @@ export function ThemeSelect({
             <span className="mt-0.5 block break-words text-[10.5px] leading-snug text-white/35">{selected.description}</span>
           ) : null}
         </span>
-        <ChevronDown size={14} className={cn("shrink-0 text-white/40 transition-transform", open && "rotate-180")} />
+        <ChevronDown size={14} className={cn("shrink-0 text-white/40 transition-transform duration-150", open && "rotate-180")} />
       </button>
       {hint ? <p className="mt-1.5 break-words text-[11px] leading-4 text-white/35">{hint}</p> : null}
 
-      {open
+      {mounted
         ? createPortal(
             <div
               ref={menuRef}
               role="listbox"
               aria-label={label}
               tabIndex={-1}
+              data-state={state}
               onKeyDown={onKeyDown}
-              className="fixed z-[80] overflow-y-auto rounded-2xl border border-white/[0.10] bg-[#202024] p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)]"
+              className="menu-surface fixed z-[80] overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.10] bg-[#202024] p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)]"
               style={{
                 left: position.left,
                 top: position.top,
                 width: position.width,
-                maxHeight: position.maxHeight
+                maxHeight: position.maxHeight,
+                transformOrigin: position.origin
               }}
             >
               {options.map((option, index) => {
@@ -197,7 +204,7 @@ export function ThemeSelect({
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => choose(option.value)}
                     className={cn(
-                      "flex w-full min-w-0 items-start gap-2 rounded-xl px-3 py-2 text-left transition-colors",
+                      "pressable flex w-full min-w-0 items-start gap-2 rounded-xl px-3 py-2 text-left",
                       active ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"
                     )}
                   >

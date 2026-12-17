@@ -194,7 +194,7 @@ export function WaterPage() {
                 key={preset.id}
                 type="button"
                 onClick={() => void quickAdd(preset.amountMl, preset.label)}
-                className="group flex flex-col items-center gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-2 py-3.5 transition-all hover:border-[#2ee6b6]/30 hover:bg-[#2ee6b6]/[0.06] active:scale-[0.98]"
+                className="pressable group flex flex-col items-center gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-2 py-3.5 transition-all hover:border-[#2ee6b6]/30 hover:bg-[#2ee6b6]/[0.06]"
               >
                 <Droplets size={16} className="text-[#2ee6b6]/70" />
                 <span className="text-[14px] font-semibold text-white/90">{preset.amountMl} ml</span>

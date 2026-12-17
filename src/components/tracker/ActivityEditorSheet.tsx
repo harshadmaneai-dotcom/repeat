@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { dateTimeInputValue, parseDateTimeInput } from "../../lib/date";
 import { MEAL_OPTIONS } from "../../lib/display";
@@ -47,13 +47,16 @@ export function ActivityEditorSheet({
     setConfirmingDelete(false);
   }, [activity]);
 
-  if (!activity) return null;
-  const discipline = disciplinesById.get(activity.disciplineId);
-  const book = activity.bookId ? booksById.get(activity.bookId) : undefined;
-  const isNumeric = activity.tracking === "numeric" || activity.tracking === "custom";
-  const isTimed = activity.tracking === "duration" || activity.tracking === "timer";
-  const isMeal = activity.mealType != null;
-  const isReading = activity.bookId != null;
+  const lastActivityRef = useRef<Activity | null>(null);
+  if (activity) lastActivityRef.current = activity;
+  const shown = activity ?? lastActivityRef.current;
+  if (!shown) return null;
+  const discipline = disciplinesById.get(shown.disciplineId);
+  const book = shown.bookId ? booksById.get(shown.bookId) : undefined;
+  const isNumeric = shown.tracking === "numeric" || shown.tracking === "custom";
+  const isTimed = shown.tracking === "duration" || shown.tracking === "timer";
+  const isMeal = shown.mealType != null;
+  const isReading = shown.bookId != null;
   const quitting = Boolean(discipline && isQuitDiscipline(discipline));
 
   const save = async () => {
@@ -80,10 +83,10 @@ export function ActivityEditorSheet({
         const end = pageEnd ? Number(pageEnd) : null;
         patch.pageStart = start;
         patch.pageEnd = end;
-        patch.pagesRead = start != null && end != null ? end - start : activity.pagesRead;
+        patch.pagesRead = start != null && end != null ? end - start : shown.pagesRead;
         patch.value = patch.pagesRead;
       }
-      await updateActivity(activity.id, patch);
+      await updateActivity(shown.id, patch);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that change.");
@@ -99,7 +102,7 @@ export function ActivityEditorSheet({
     }
     setSaving(true);
     try {
-      await deleteActivity(activity.id);
+      await deleteActivity(shown.id);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete that activity.");
@@ -118,9 +121,9 @@ export function ActivityEditorSheet({
           ? `Reading · ${book.title}`
           : quitting && discipline
             ? `Logged ${quitHabitName(discipline)} · edit the time, move it to another day, or delete it`
-            : activity.tracking === "moment"
+            : shown.tracking === "moment"
               ? "Moment of the day"
-              : formatAmount(activity.value ?? activity.durationSec ?? 0, activity.unit ?? "")
+              : formatAmount(shown.value ?? shown.durationSec ?? 0, shown.unit ?? "")
       }
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -157,7 +160,7 @@ export function ActivityEditorSheet({
         ) : null}
 
         {isNumeric && !isReading ? (
-          <Field label={`Amount (${activity.unit ?? "units"})`}>
+          <Field label={`Amount (${shown.unit ?? "units"})`}>
             <Input type="number" min="0" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </Field>
         ) : null}

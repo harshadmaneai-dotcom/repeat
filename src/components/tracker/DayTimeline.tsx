@@ -51,7 +51,7 @@ export function DayTimeline({
               <button
                 type="button"
                 onClick={() => onSelect?.(activity)}
-                className="timeline-entry group w-full rounded-2xl px-1 py-2 text-left transition-colors hover:bg-white/[0.035]"
+                className="timeline-entry pressable group w-full rounded-2xl px-1 py-2 text-left transition-colors hover:bg-white/[0.035]"
               >
                 <span className="timeline-time min-w-0 text-[10.5px] text-white/35">
                   {formatTime(activity.occurredAt)}

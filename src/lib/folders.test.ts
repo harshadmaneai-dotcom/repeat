@@ -6,7 +6,9 @@ import {
   createDiscipline,
   createDisciplineFolder,
   deleteDisciplineFolder,
+  setDisciplineEnabled,
   setDisciplineFolder,
+  setSetting,
   updateDiscipline,
   updateDisciplineFolder
 } from "./repo";
@@ -59,6 +61,43 @@ describe("discipline folders", () => {
     await setDisciplineFolder(reading.id, health.id);
     expect((await db.disciplines.get(reading.id))?.folderId).toBe(health.id);
     expect((await db.activities.get(activity.id))?.disciplineId).toBe(reading.id);
+  });
+
+  it("moves between folders and into a new folder without touching other data", async () => {
+    const health = await createDisciplineFolder("Health");
+    const learning = await createDisciplineFolder("Learning");
+    const reading = await createDiscipline({
+      ...disciplineInput({ amount: 12, unit: "pages" }),
+      folderId: health.id
+    });
+    await setDisciplineEnabled(reading.id, false);
+    const activity = await createActivity({ disciplineId: reading.id, value: 7, occurredAt: new Date() });
+    const quickLog = { order: [reading.id, "water"], hidden: ["meals"] };
+    await setSetting("quickLog", quickLog);
+    const before = (await db.disciplines.get(reading.id))!;
+    const beforeActivities = await db.activities.toArray();
+    const beforeQuickLog = await db.settings.get("quickLog");
+
+    await setDisciplineFolder(reading.id, learning.id);
+    const between = (await db.disciplines.get(reading.id))!;
+    expect(between.folderId).toBe(learning.id);
+    expect({ ...between, folderId: before.folderId, updatedAt: before.updatedAt }).toEqual(before);
+    expect(await db.activities.get(activity.id)).toBeDefined();
+    expect(await db.activities.toArray()).toEqual(beforeActivities);
+    expect(await db.settings.get("quickLog")).toEqual(beforeQuickLog);
+
+    const created = await createDisciplineFolder("Reading List");
+    await setDisciplineFolder(reading.id, created.id);
+    expect((await db.disciplines.get(reading.id))?.folderId).toBe(created.id);
+
+    await setDisciplineFolder(reading.id, null);
+    const cleared = (await db.disciplines.get(reading.id))!;
+    expect(cleared.folderId).toBeNull();
+    expect(cleared.enabled).toBe(false);
+    expect(cleared.targetHistory).toEqual(before.targetHistory);
+    expect(cleared.sortOrder).toBe(before.sortOrder);
+    expect(await db.activities.toArray()).toEqual(beforeActivities);
+    expect(await db.settings.get("quickLog")).toEqual(beforeQuickLog);
   });
 
   it("deleting a folder only clears membership", async () => {

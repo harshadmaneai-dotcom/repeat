@@ -113,7 +113,7 @@ export function CustomizeQuickLogSheet({
               const activeIds = new Set(items.map((item) => item.id));
               apply(items.map((item) => item.id), hidden.filter((id) => !activeIds.has(id)));
             }}
-            className="rounded-full border border-white/[0.08] px-3 py-1.5 text-[11px] text-white/55 transition-colors hover:text-white"
+            className="pressable rounded-full border border-white/[0.08] px-3 py-1.5 text-[11px] text-white/55 transition-colors hover:text-white"
           >
             Show all
           </button>
@@ -144,7 +144,7 @@ export function CustomizeQuickLogSheet({
                   onPointerMove={(event) => onHandlePointerMove(event, discipline.id)}
                   onPointerUp={endDrag}
                   onPointerCancel={endDrag}
-                  className="flex h-9 w-8 shrink-0 touch-none items-center justify-center rounded-xl text-white/30 transition-colors hover:bg-white/[0.06] hover:text-white/70"
+                  className="pressable flex h-9 w-8 shrink-0 touch-none items-center justify-center rounded-xl text-white/30 transition-colors hover:bg-white/[0.06] hover:text-white/70"
                 >
                   <GripVertical size={16} />
                 </button>
@@ -164,7 +164,7 @@ export function CustomizeQuickLogSheet({
                     aria-label={`Move ${discipline.name} up`}
                     disabled={index === 0}
                     onClick={() => move(discipline.id, -1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-20"
+                    className="pressable flex h-8 w-8 items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-20"
                   >
                     <ArrowUp size={13} />
                   </button>
@@ -173,7 +173,7 @@ export function CustomizeQuickLogSheet({
                     aria-label={`Move ${discipline.name} down`}
                     disabled={index === items.length - 1}
                     onClick={() => move(discipline.id, 1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-20"
+                    className="pressable flex h-8 w-8 items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-20"
                   >
                     <ArrowDown size={13} />
                   </button>
@@ -184,7 +184,7 @@ export function CustomizeQuickLogSheet({
                     aria-label={`Show ${discipline.name} in Quick Log`}
                     onClick={() => toggleHidden(discipline.id)}
                     className={cn(
-                      "relative ml-1 h-5 w-9 shrink-0 rounded-full border transition-colors",
+                      "pressable relative ml-1 h-5 w-9 shrink-0 rounded-full border transition-colors",
                       !isHidden ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/80" : "border-white/[0.12] bg-white/[0.06]"
                     )}
                   >

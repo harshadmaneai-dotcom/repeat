@@ -128,7 +128,7 @@ export function CalendarPage() {
             </IconButton>
             <div className="ml-1 min-w-0">
               <p className="break-words text-[13.5px] font-medium leading-snug text-white/85">{heading}</p>
-              <button type="button" onClick={() => setAnchor(today)} className="text-[10.5px] text-white/30 hover:text-white/60">
+              <button type="button" onClick={() => setAnchor(today)} className="pressable rounded-full px-1 py-0.5 text-[10.5px] text-white/30 hover:text-white/60">
                 Back to today
               </button>
             </div>
@@ -227,7 +227,7 @@ export function CalendarPage() {
                   type="button"
                   onClick={() => selectDay(key)}
                   className={cn(
-                    "flex min-h-[150px] flex-col rounded-2xl border p-3 text-left transition-colors",
+                    "pressable flex min-h-[150px] flex-col rounded-2xl border p-3 text-left transition-colors",
                     isToday ? "border-[#7a2ff2]/30 bg-[#7a2ff2]/[0.06]" : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
                   )}
                 >

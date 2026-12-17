@@ -52,7 +52,7 @@ export function TodayPage() {
         title={greetingForHour(new Date().getHours())}
         description="Don't chase perfect days. Build repeatable ones."
         action={
-          <Link to="/calendar" className="hidden items-center gap-1 rounded-full border border-white/[0.08] px-3 py-1.5 text-[11px] text-white/50 transition-colors hover:text-white sm:inline-flex">
+          <Link to="/calendar" className="pressable hidden items-center gap-1 rounded-full border border-white/[0.08] px-3 py-1.5 text-[11px] text-white/50 transition-colors hover:text-white sm:inline-flex">
             Calendar <ArrowRight size={12} />
           </Link>
         }
@@ -143,7 +143,7 @@ export function TodayPage() {
           title="Today's timeline"
           description={todayActivities.length ? `${todayActivities.length} ${todayActivities.length === 1 ? "entry" : "entries"} in order.` : "Your day will appear here."}
           action={
-            <Link to="/calendar" className="inline-flex items-center gap-1 text-[11px] text-white/35 hover:text-white">
+            <Link to="/calendar" className="pressable inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] text-white/35 hover:text-white">
               Full view <ArrowRight size={11} />
             </Link>
           }

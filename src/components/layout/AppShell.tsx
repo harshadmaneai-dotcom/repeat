@@ -75,7 +75,7 @@ export function AppShell() {
           to="/settings"
           aria-label="Settings"
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white",
+            "pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white",
             location.pathname === "/settings" && "bg-white/[0.07] text-white"
           )}
         >
@@ -96,7 +96,7 @@ export function AppShell() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13.5px] font-medium transition-colors",
+                  "pressable flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13.5px] font-medium transition-colors",
                   isActive ? "bg-white/[0.07] text-white" : "text-white/45 hover:bg-white/[0.04] hover:text-white/80"
                 )
               }
@@ -116,7 +116,7 @@ export function AppShell() {
                 to={disciplinePath(discipline.id)}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] transition-colors",
+                    "pressable flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] transition-colors",
                     isActive ? "bg-white/[0.06] text-white" : "text-white/40 hover:bg-white/[0.04] hover:text-white/75"
                   )
                 }
@@ -135,7 +135,7 @@ export function AppShell() {
             to="/settings"
             className={({ isActive }) =>
               cn(
-                "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-medium transition-colors",
+                "pressable flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[13px] font-medium transition-colors",
                 isActive ? "bg-white/[0.07] text-white" : "text-white/40 hover:bg-white/[0.04] hover:text-white/80"
               )
             }
@@ -166,7 +166,7 @@ export function AppShell() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex min-w-0 flex-col items-center gap-1 px-1 py-2.5 text-center text-[10px] font-medium leading-tight transition-colors active:scale-95",
+                  "pressable flex min-w-0 flex-col items-center gap-1 px-1 py-2.5 text-center text-[10px] font-medium leading-tight transition-colors",
                   isActive ? "text-[#b98cff]" : "text-white/35 hover:text-white/60"
                 )
               }

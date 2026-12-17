@@ -2,30 +2,26 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
-
-interface ViewportMetrics {
-  top: number;
-  height: number;
-  keyboardOpen: boolean;
-}
-
-function readViewport(): ViewportMetrics {
-  const viewport = window.visualViewport;
-  const height = viewport?.height ?? window.innerHeight;
-  const top = viewport?.offsetTop ?? 0;
-  const screenHeight = window.screen?.availHeight ?? window.innerHeight;
-  return {
-    top,
-    height,
-    // visualViewport shrinks when edge-to-edge drawing ignores resize; innerHeight
-    // also shrinks when adjustResize works. Cover both cases.
-    keyboardOpen:
-      window.innerHeight - height > 120 ||
-      (window.innerWidth <= 1024 && height < screenHeight * 0.72)
-  };
-}
+import {
+  lockBodyScroll,
+  measureTextareaCaretLine,
+  revealFieldDelta,
+  revealLineDelta,
+  useKeyboardViewport
+} from "../../lib/keyboard";
+import { MOTION, usePresence } from "../../lib/motion";
 
 const FIELD_SELECTOR = "input, textarea, select, [contenteditable='true']";
+const sheetStack: symbol[] = [];
+
+interface SheetSnapshot {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  className?: string;
+  wide: boolean;
+}
 
 export function Sheet({
   open,
@@ -47,73 +43,138 @@ export function Sheet({
   wide?: boolean;
 }) {
   const bodyRef = React.useRef<HTMLDivElement>(null);
-  const dialogRef = React.useRef<HTMLDivElement>(null);
   const focusedRef = React.useRef<HTMLElement | null>(null);
   const timersRef = React.useRef<number[]>([]);
-  const [metrics, setMetrics] = React.useState<ViewportMetrics>(() => readViewport());
+  const closeTimerRef = React.useRef<number | null>(null);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const [closing, setClosing] = React.useState(false);
+  const show = open && !closing;
+  const { mounted, state, reduced } = usePresence(show, MOTION.sheetExit);
+  const metrics = useKeyboardViewport(mounted);
+  const tokenRef = React.useRef<symbol>(Symbol("sheet"));
+  const snapshotRef = React.useRef<SheetSnapshot>({ title, description, children, footer, className, wide });
+
+  // Keep the last open content while the exit transition runs after a save or close.
+  if (open) {
+    snapshotRef.current = { title, description, children, footer, className, wide };
+  }
+  const view = snapshotRef.current;
+
+  React.useEffect(() => {
+    if (open) setClosing(false);
+  }, [open]);
+
+  React.useEffect(() => {
+    if (!mounted) return;
+    return lockBodyScroll();
+  }, [mounted]);
+
+  React.useEffect(() => {
+    if (!show) return;
+    const token = tokenRef.current;
+    sheetStack.push(token);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || sheetStack[sheetStack.length - 1] !== token) return;
+      event.preventDefault();
+      requestCloseRef.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const index = sheetStack.lastIndexOf(token);
+      if (index >= 0) sheetStack.splice(index, 1);
+    };
+  }, [show]);
 
   const clearTimers = React.useCallback(() => {
     for (const timer of timersRef.current) window.clearTimeout(timer);
     timersRef.current = [];
   }, []);
 
+  const requestClose = React.useCallback(() => {
+    if (!open || closing) return;
+    if (reduced) {
+      setClosing(true);
+      onCloseRef.current();
+      return;
+    }
+    setClosing(true);
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      onCloseRef.current();
+    }, MOTION.sheetExit + 10);
+  }, [closing, open, reduced]);
+  const requestCloseRef = React.useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
+  React.useEffect(
+    () => () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+      clearTimers();
+    },
+    [clearTimers]
+  );
+
   /** Scroll only the sheet body. The page behind the sheet never moves. */
   const revealFocused = React.useCallback(() => {
     const target = focusedRef.current;
     const body = bodyRef.current;
-    if (!target || !body || !body.contains(target)) return;
-    const field = target.getBoundingClientRect();
+    if (!target || !body || !target.isConnected || !body.contains(target)) return;
     const area = body.getBoundingClientRect();
-    const margin = 16;
-    if (field.top < area.top + margin) {
-      body.scrollTop -= area.top + margin - field.top;
-    } else if (field.bottom > area.bottom - margin) {
-      body.scrollTop += field.bottom - (area.bottom - margin);
+    if (area.height <= 0) return;
+
+    let delta = 0;
+    if (target instanceof HTMLTextAreaElement) {
+      const line = measureTextareaCaretLine(target);
+      if (!line) return;
+      delta = revealLineDelta(line, area, 14);
+    } else {
+      delta = revealFieldDelta(target.getBoundingClientRect(), area, 14);
     }
+    if (delta) body.scrollTop += delta;
   }, []);
 
-  const scheduleReveal = React.useCallback(() => {
-    clearTimers();
-    [0, 120, 320].forEach((delay) => {
-      timersRef.current.push(window.setTimeout(revealFocused, delay));
-    });
-  }, [clearTimers, revealFocused]);
-
-  React.useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    setMetrics(readViewport());
-    focusedRef.current = null;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    const update = () => {
-      setMetrics(readViewport());
-      if (focusedRef.current) scheduleReveal();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", update);
-    window.visualViewport?.addEventListener("resize", update);
-    window.visualViewport?.addEventListener("scroll", update);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("resize", update);
-      window.visualViewport?.removeEventListener("resize", update);
-      window.visualViewport?.removeEventListener("scroll", update);
-      document.body.style.overflow = previous;
+  const scheduleReveal = React.useCallback(
+    (delays: number[] = [0, 80, 220, 360]) => {
       clearTimers();
-    };
-  }, [open, onClose, scheduleReveal, clearTimers]);
+      for (const delay of delays) {
+        timersRef.current.push(window.setTimeout(revealFocused, delay));
+      }
+    },
+    [clearTimers, revealFocused]
+  );
 
-  // Wait for the new visual viewport to lay out, then bring the active field back.
   React.useEffect(() => {
-    if (!open || !focusedRef.current) return;
-    scheduleReveal();
-  }, [metrics.height, metrics.top, open, scheduleReveal]);
+    if (!show) return;
+    focusedRef.current = null;
+    setClosing(false);
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches(FIELD_SELECTOR) && bodyRef.current?.contains(active)) {
+      focusedRef.current = active;
+      scheduleReveal();
+    }
+    const onSelectionChange = () => {
+      const target = focusedRef.current;
+      if (target && document.activeElement === target) scheduleReveal([0, 40]);
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => {
+      document.removeEventListener("selectionchange", onSelectionChange);
+      clearTimers();
+      focusedRef.current = null;
+    };
+  }, [show, scheduleReveal, clearTimers]);
 
-  if (!open) return null;
+  // Wait for the new viewport to lay out, then bring the active field or caret line back.
+  React.useEffect(() => {
+    if (!show || !focusedRef.current) return;
+    scheduleReveal();
+  }, [metrics.height, metrics.top, metrics.inset, show, scheduleReveal]);
+
+  if (!mounted) return null;
 
   return createPortal(
     <div
@@ -123,15 +184,17 @@ export function Sheet({
       <button
         type="button"
         aria-label="Close dialog"
-        className="absolute inset-0 animate-fade bg-black/70 backdrop-blur-[3px]"
-        onClick={onClose}
+        tabIndex={state === "open" ? 0 : -1}
+        data-state={state}
+        className="sheet-backdrop absolute inset-0 bg-black/70 backdrop-blur-[3px]"
+        onClick={() => requestCloseRef.current()}
       />
       <div
-        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={view.title}
         data-keyboard={metrics.keyboardOpen ? "true" : "false"}
+        data-state={state}
         onFocusCapture={(event) => {
           const target = event.target as HTMLElement;
           if (!target.matches?.(FIELD_SELECTOR)) return;
@@ -140,22 +203,28 @@ export function Sheet({
           scheduleReveal();
         }}
         className={cn(
-          "sheet-dialog relative z-10 flex max-h-full w-full min-w-0 max-w-full animate-sheet flex-col overflow-hidden rounded-t-[28px] border border-white/[0.08] bg-[#1a1a1e] shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] sm:rounded-[28px]",
-          wide ? "sm:max-w-[min(42rem,calc(100vw-3rem))]" : "sm:max-w-[min(32rem,calc(100vw-3rem))]",
-          className
+          "sheet-dialog relative z-10 flex max-h-full w-full min-w-0 max-w-full flex-col overflow-hidden rounded-t-[28px] border border-[var(--color-sheet-border)] bg-[var(--color-sheet)] text-[var(--color-sheet-foreground)] shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] sm:rounded-[28px]",
+          view.wide ? "sm:max-w-[min(42rem,calc(100vw-3rem))]" : "sm:max-w-[min(32rem,calc(100vw-3rem))]",
+          view.className
         )}
       >
-        <div className="max-h-[36%] shrink-0 overflow-y-auto border-b border-white/[0.06] px-5 pb-4 pt-5">
+        <div className="sheet-header max-h-[30%] shrink-0 overflow-y-auto border-b border-[var(--color-sheet-border)] px-5 pb-4 pt-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h2 className="break-words text-[17px] font-semibold leading-snug tracking-tight text-white">{title}</h2>
-              {description ? <p className="mt-1 break-words text-[12.5px] leading-5 text-white/45">{description}</p> : null}
+              <h2 className="break-words text-[17px] font-semibold leading-snug tracking-tight text-[var(--color-sheet-foreground)]">
+                {view.title}
+              </h2>
+              {view.description ? (
+                <p className="sheet-description mt-1 break-words text-[12.5px] leading-5 text-[var(--color-text-muted)]">
+                  {view.description}
+                </p>
+              ) : null}
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => requestCloseRef.current()}
               aria-label="Close"
-              className="-mr-1 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/[0.08] hover:text-white"
+              className="pressable -mr-1 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] transition-colors hover:bg-white/[0.08] hover:text-[var(--color-sheet-foreground)]"
             >
               <X size={17} />
             </button>
@@ -163,13 +232,26 @@ export function Sheet({
         </div>
         <div
           ref={bodyRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+          className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+          onInputCapture={() => {
+            if (focusedRef.current) scheduleReveal([0, 40]);
+          }}
+          onKeyUpCapture={() => {
+            if (focusedRef.current) scheduleReveal([0, 40]);
+          }}
+          onClickCapture={() => {
+            if (focusedRef.current) scheduleReveal([0, 40]);
+          }}
+          onScrollCapture={(event) => {
+            const target = event.target as HTMLElement;
+            if (target.matches?.("textarea") && focusedRef.current === target) scheduleReveal([0, 40]);
+          }}
         >
-          {children}
+          {view.children}
         </div>
-        {footer ? (
-          <div className="sheet-footer max-h-[45%] shrink-0 overflow-y-auto border-t border-white/[0.06] px-5 pt-4">
-            {footer}
+        {view.footer ? (
+          <div className="sheet-footer max-h-[42%] shrink-0 overflow-y-auto border-t border-[var(--color-sheet-border)] px-5 pt-4">
+            {view.footer}
           </div>
         ) : null}
       </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpen, Check, Plus, Trash2 } from "lucide-react";
 import { db } from "../../lib/db";
@@ -46,6 +46,9 @@ export function ReadingPage() {
     []
   );
   const selectedBook = books.find((book) => book.id === selectedBookId) ?? null;
+  const lastBookRef = useRef<Book | null>(null);
+  if (selectedBook) lastBookRef.current = selectedBook;
+  const shownBook = selectedBook ?? lastBookRef.current;
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const today = todayKey();
@@ -221,7 +224,7 @@ export function ReadingPage() {
                   key={book.id}
                   type="button"
                   onClick={() => openBook(book)}
-                  className="group flex w-full min-w-0 items-start gap-3 rounded-[22px] border border-white/[0.07] bg-[#1b1b1e] p-3.5 text-left transition-all hover:border-[#4d8df7]/25 hover:bg-[#1d1f25] active:scale-[0.995]"
+                  className="pressable group flex w-full min-w-0 items-start gap-3 rounded-[22px] border border-white/[0.07] bg-[#1b1b1e] p-3.5 text-left transition-all hover:border-[#4d8df7]/25 hover:bg-[#1d1f25]"
                 >
                   <div className="flex h-[74px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#4d8df7]/10 text-[#8db8ff]">
                     {book.coverUrl ? (
@@ -342,16 +345,16 @@ export function ReadingPage() {
         </div>
       </Sheet>
 
-      {selectedBook ? (
+      {shownBook ? (
         <Sheet
-          open
+          open={Boolean(selectedBook)}
           onClose={() => setSelectedBookId(null)}
-          title={selectedBook.title}
-          description={selectedBook.author || "Unknown author"}
+          title={shownBook.title}
+          description={shownBook.author || "Unknown author"}
           wide
           footer={
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button variant="ghost" size="sm" onClick={() => void removeBook(selectedBook)}>
+              <Button variant="ghost" size="sm" onClick={() => void removeBook(shownBook)}>
                 <Trash2 size={14} /> Delete book
               </Button>
               <Button size="sm" variant="secondary" onClick={() => setSelectedBookId(null)}>Close</Button>
@@ -361,26 +364,26 @@ export function ReadingPage() {
           <div className="space-y-5">
             <div className="flex flex-wrap gap-4">
               <div className="flex h-[104px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#4d8df7]/10 text-[#8db8ff]">
-                {selectedBook.coverUrl ? <img src={selectedBook.coverUrl} alt="" className="h-full w-full object-cover" /> : <BookOpen size={24} />}
+                {shownBook.coverUrl ? <img src={shownBook.coverUrl} alt="" className="h-full w-full object-cover" /> : <BookOpen size={24} />}
               </div>
               <div className="min-w-0 flex-1 basis-[11rem]">
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
                     className="w-full min-w-0 sm:max-w-[12rem]"
-                    value={selectedBook.status}
-                    onChange={(event) => void changeStatus(selectedBook, event.target.value as BookStatus)}
+                    value={shownBook.status}
+                    onChange={(event) => void changeStatus(shownBook, event.target.value as BookStatus)}
                   >
                     {Object.entries(STATUS_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>{label}</option>
                     ))}
                   </Select>
-                  <Pill>{selectedBook.currentPage} / {selectedBook.totalPages} pages</Pill>
+                  <Pill>{shownBook.currentPage} / {shownBook.totalPages} pages</Pill>
                 </div>
                 <div className="mt-3">
-                  <Progress value={Math.min(100, (selectedBook.currentPage / selectedBook.totalPages) * 100)} color="#4d8df7" />
+                  <Progress value={Math.min(100, (shownBook.currentPage / shownBook.totalPages) * 100)} color="#4d8df7" />
                   <p className="mt-1.5 text-[10.5px] text-white/30">
-                    {Math.round(Math.min(100, (selectedBook.currentPage / selectedBook.totalPages) * 100))}% complete
-                    {selectedBook.startedOn ? ` · started ${formatShortDate(selectedBook.startedOn)}` : ""}
+                    {Math.round(Math.min(100, (shownBook.currentPage / shownBook.totalPages) * 100))}% complete
+                    {shownBook.startedOn ? ` · started ${formatShortDate(shownBook.startedOn)}` : ""}
                   </p>
                 </div>
               </div>

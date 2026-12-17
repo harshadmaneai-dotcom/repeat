@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Folder, FolderPlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Folder, FolderPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "../lib/db";
 import {
   createDiscipline,
@@ -9,6 +9,7 @@ import {
   deleteDiscipline,
   deleteDisciplineFolder,
   setDisciplineEnabled,
+  setDisciplineFolder,
   updateDiscipline,
   updateDisciplineFolder
 } from "../lib/repo";
@@ -24,6 +25,8 @@ import { Sheet } from "../components/ui/sheet";
 import { DisciplineIcon } from "../components/ui/discipline-icon";
 import { IconPicker } from "../components/ui/icon-picker";
 import { ThemeSelect } from "../components/ui/select-menu";
+import { ActionMenu } from "../components/ui/action-menu";
+import { useToast } from "../components/ui/toast";
 import { DisciplineStatCard } from "../components/stats/DisciplineStatCard";
 import {
   CUSTOM_UNIT_VALUE,
@@ -158,6 +161,7 @@ function FormPreview({
 export function DisciplinesPage() {
   const { folderId = "" } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const disciplines = useLiveQuery(() => db.disciplines.orderBy("sortOrder").toArray(), [], []);
   const folders = useLiveQuery(() => db.disciplineFolders.orderBy("sortOrder").toArray(), [], []);
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
@@ -174,6 +178,11 @@ export function DisciplinesPage() {
   const [folderName, setFolderName] = useState("");
   const [folderError, setFolderError] = useState<string | null>(null);
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState(false);
+  const [moveId, setMoveId] = useState<string | null>(null);
+  const [moveFolderId, setMoveFolderId] = useState("");
+  const [moveNewFolderName, setMoveNewFolderName] = useState("");
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [moveSaving, setMoveSaving] = useState(false);
 
   const today = todayKey();
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
@@ -194,6 +203,7 @@ export function DisciplinesPage() {
   }, [activities]);
 
   const editing = disciplines.find((discipline) => discipline.id === editingId) ?? null;
+  const moving = disciplines.find((discipline) => discipline.id === moveId) ?? null;
 
   const openCreate = () => {
     setEditingId(null);
@@ -313,6 +323,41 @@ export function DisciplinesPage() {
     setFolderSheetOpen(true);
   };
 
+  const openMove = (discipline: Discipline) => {
+    setMoveId(discipline.id);
+    setMoveFolderId(discipline.folderId ?? "");
+    setMoveNewFolderName("");
+    setMoveError(null);
+    setMoveSaving(false);
+  };
+
+  const saveMove = async () => {
+    if (!moving || moveSaving) return;
+    setMoveError(null);
+    if (moveFolderId === "new" && !moveNewFolderName.trim()) {
+      setMoveError("Enter a folder name.");
+      return;
+    }
+    setMoveSaving(true);
+    try {
+      let targetId: string | null = moveFolderId && moveFolderId !== "new" ? moveFolderId : null;
+      let targetName = folders.find((folder) => folder.id === targetId)?.name ?? "";
+      if (moveFolderId === "new") {
+        const created = await createDisciplineFolder(moveNewFolderName);
+        targetId = created.id;
+        targetName = created.name;
+      }
+      await setDisciplineFolder(moving.id, targetId);
+      if (targetName) toast(`Moved ${moving.name} to ${targetName}`);
+      else toast(`Removed ${moving.name} from its folder`);
+      setMoveId(null);
+    } catch (err) {
+      setMoveError(err instanceof Error ? err.message : "Could not move that discipline.");
+    } finally {
+      setMoveSaving(false);
+    }
+  };
+
   const saveFolder = async () => {
     setFolderError(null);
     try {
@@ -377,7 +422,7 @@ export function DisciplinesPage() {
     return (
       <div className="space-y-5">
         <PageHeader eyebrow="Disciplines" title="Folder not found" description="That folder may have been deleted. Your disciplines are still in All Disciplines." />
-        <Link to="/disciplines" className="inline-flex text-[12.5px] font-medium text-[#b98cff] hover:text-white">Open All Disciplines</Link>
+        <Link to="/disciplines" className="pressable inline-flex rounded-full px-2 py-1 text-[12.5px] font-medium text-[#b98cff] hover:text-white">Open All Disciplines</Link>
       </div>
     );
   }
@@ -389,9 +434,14 @@ export function DisciplinesPage() {
         title={selectedFolder ? selectedFolder.name : "Disciplines"}
         description="Everything you track lives here. Build a habit or quit one, and turn any of them on or off."
         action={
-          <Button size="sm" onClick={openCreate}>
-            <Plus size={14} /> New discipline
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={openNewFolder}>
+              <FolderPlus size={14} /> New Folder
+            </Button>
+            <Button size="sm" onClick={openCreate}>
+              <Plus size={14} /> New discipline
+            </Button>
+          </div>
         }
       />
 
@@ -399,7 +449,7 @@ export function DisciplinesPage() {
         <Link
           to="/disciplines"
           className={cn(
-            "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
+            "pressable inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
             !folderId
               ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/15 text-white"
               : "border-white/[0.08] bg-white/[0.02] text-white/45 hover:text-white"
@@ -412,7 +462,7 @@ export function DisciplinesPage() {
             key={folder.id}
             to={`/disciplines/folder/${folder.id}`}
             className={cn(
-              "inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
+              "pressable inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
               folderId === folder.id
                 ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/15 text-white"
                 : "border-white/[0.08] bg-white/[0.02] text-white/45 hover:text-white"
@@ -425,9 +475,9 @@ export function DisciplinesPage() {
         <button
           type="button"
           onClick={openNewFolder}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-white/[0.12] px-3 py-1.5 text-[11.5px] font-medium text-white/40 transition-colors hover:border-[#7a2ff2]/40 hover:text-white"
+          className="pressable inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-white/[0.12] px-3 py-1.5 text-[11.5px] font-medium text-white/40 transition-colors hover:border-[#7a2ff2]/40 hover:text-white"
         >
-          <FolderPlus size={13} /> New folder
+          <FolderPlus size={13} /> New Folder
         </button>
       </div>
 
@@ -530,7 +580,7 @@ export function DisciplinesPage() {
                       aria-label={`${disabled ? "Enable" : "Disable"} ${discipline.name}`}
                       onClick={() => void toggle(discipline)}
                       className={cn(
-                        "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors duration-200 ease-[var(--ease-soft)]",
+                        "pressable relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors duration-200 ease-[var(--ease-soft)]",
                         !disabled ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/80" : "border-white/[0.12] bg-white/[0.06]"
                       )}
                     >
@@ -566,20 +616,31 @@ export function DisciplinesPage() {
                   </p>
 
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>
-                      <Pencil size={13} /> Edit
-                    </Button>
-                    {discipline.kind === "custom" ? (
-                      <Button
-                        size="sm"
-                        variant={confirmDeleteId === discipline.id ? "danger" : "ghost"}
-                        onClick={() => void remove(discipline)}
-                      >
-                        <Trash2 size={13} /> {confirmDeleteId === discipline.id ? "Confirm delete" : "Delete"}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>
+                        <Pencil size={13} /> Edit
                       </Button>
-                    ) : (
-                      <span className="pr-1 text-[9.5px] text-white/20">Editable defaults</span>
-                    )}
+                      {confirmDeleteId === discipline.id && discipline.kind === "custom" ? (
+                        <Button size="sm" variant="danger" onClick={() => void remove(discipline)}>
+                          <Trash2 size={13} /> Confirm delete
+                        </Button>
+                      ) : null}
+                    </div>
+                    <ActionMenu
+                      label={`More options for ${discipline.name}`}
+                      items={[
+                        { label: "Edit", icon: <Pencil size={14} />, onSelect: () => openEdit(discipline) },
+                        { label: "Move to Folder", icon: <Folder size={14} />, onSelect: () => openMove(discipline) },
+                        ...(discipline.kind === "custom"
+                          ? [{
+                              label: "Delete",
+                              icon: <Trash2 size={14} />,
+                              tone: "danger" as const,
+                              onSelect: () => setConfirmDeleteId(discipline.id)
+                            }]
+                          : [])
+                      ]}
+                    />
                   </div>
                 </Card>
               );
@@ -593,6 +654,98 @@ export function DisciplinesPage() {
       </section>
 
       <ErrorText>{error && !formOpen ? error : undefined}</ErrorText>
+
+      <Sheet
+        open={Boolean(moving)}
+        onClose={() => setMoveId(null)}
+        title={`Move ${moving?.name ?? "discipline"} to folder`}
+        description="Folders only group disciplines. Logs, history, streaks and Quick Log stay unchanged."
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 text-[10.5px] leading-snug text-white/30">Keep its place in Quick Log</span>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setMoveId(null)}>Cancel</Button>
+              <Button
+                size="sm"
+                disabled={moveSaving || (moveFolderId === "new" && !moveNewFolderName.trim())}
+                onClick={() => void saveMove()}
+              >
+                {moveFolderId === "new" ? "Create Folder & Move" : "Move to Folder"}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-[12px] leading-5 text-white/45">
+            Choose a folder for <span className="font-medium text-white/80">{moving?.name}</span>.
+          </p>
+          <div role="radiogroup" aria-label="Choose folder" className="space-y-2">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={moveFolderId === ""}
+              onClick={() => setMoveFolderId("")}
+              className={cn(
+                "pressable flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left text-[12.5px] font-medium",
+                moveFolderId === ""
+                  ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/12 text-white"
+                  : "border-white/[0.07] bg-white/[0.025] text-white/65 hover:text-white"
+              )}
+            >
+              <span>No folder</span>
+              {moveFolderId === "" ? <Check size={15} className="shrink-0 text-[#b98cff]" /> : null}
+            </button>
+            {folders.map((folder) => {
+              const selected = moveFolderId === folder.id;
+              return (
+                <button
+                  key={folder.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setMoveFolderId(folder.id)}
+                  className={cn(
+                    "pressable flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left",
+                    selected
+                      ? "border-[#7a2ff2]/50 bg-[#7a2ff2]/12 text-white"
+                      : "border-white/[0.07] bg-white/[0.025] text-white/65 hover:text-white"
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Folder size={14} className="shrink-0" />
+                    <span className="break-words text-[12.5px] font-medium">{folder.name}</span>
+                  </span>
+                  {selected ? <Check size={15} className="shrink-0 text-[#b98cff]" /> : null}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            className={cn(
+              "rounded-2xl border p-3 transition-colors",
+              moveFolderId === "new" ? "border-[#7a2ff2]/40 bg-[#7a2ff2]/[0.06]" : "border-white/[0.07] bg-black/10"
+            )}
+          >
+            <Field label="New Folder" hint="Create it and move this discipline in one step.">
+              <Input
+                maxLength={60}
+                value={moveNewFolderName}
+                placeholder="Learning"
+                onFocus={() => setMoveFolderId("new")}
+                onChange={(event) => {
+                  setMoveNewFolderName(event.target.value);
+                  setMoveFolderId("new");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && moveNewFolderName.trim()) void saveMove();
+                }}
+              />
+            </Field>
+          </div>
+          <ErrorText>{moveError}</ErrorText>
+        </div>
+      </Sheet>
 
       <Sheet
         open={formOpen}
@@ -782,7 +935,7 @@ export function DisciplinesPage() {
                   aria-label={`Use ${color}`}
                   aria-pressed={form.color === color}
                   onClick={() => setForm({ ...form, color })}
-                  className={cn("h-7 w-7 rounded-full border-2 transition-transform", form.color === color ? "scale-110 border-white/80" : "border-transparent hover:scale-105")}
+                  className={cn("pressable h-7 w-7 rounded-full border-2", form.color === color ? "border-white/80" : "border-transparent hover:scale-105")}
                   style={{ backgroundColor: color }}
                 />
               ))}

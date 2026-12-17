@@ -125,7 +125,7 @@ export function MealsPage() {
               type="button"
               disabled={busy}
               onClick={() => void logNow(meal.value)}
-              className="min-w-0 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-4 text-left transition-all hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.06] active:scale-[0.98]"
+              className="pressable min-w-0 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3 py-4 text-left transition-all hover:border-[#f2b544]/30 hover:bg-[#f2b544]/[0.06]"
             >
               <span className="block break-words text-[14px] font-medium leading-snug text-white/85">{meal.label}</span>
               <span className="mt-1 block break-words text-[10px] leading-snug text-white/30">Log at {formatTime(when.at())}</span>
