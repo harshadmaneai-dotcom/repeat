@@ -7,6 +7,7 @@ import { cn } from "../../lib/utils";
 import { disciplinePath, withoutSleepCompanion } from "../../lib/nav";
 import { DisciplineIcon } from "../ui/discipline-icon";
 import { UpdateBanner } from "./UpdateBanner";
+import { ActiveSessionNotifier } from "./ActiveSessionNotifier";
 
 const NAV = [
   { to: "/", label: "Today", icon: Sun, end: true },
@@ -196,6 +197,7 @@ export function AppShell() {
       </nav>
 
       <UpdateBanner />
+      <ActiveSessionNotifier />
     </div>
   );
 }

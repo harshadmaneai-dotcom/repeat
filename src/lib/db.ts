@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type {
+  ActiveSleep,
   ActiveTimer,
   Activity,
   Book,
@@ -107,6 +108,7 @@ export class RepeatDatabase extends Dexie {
   books!: Table<Book, string>;
   chapters!: Table<Chapter, string>;
   activeTimers!: Table<ActiveTimer, string>;
+  activeSleep!: Table<ActiveSleep, string>;
   settings!: Table<SettingRow, string>;
   tombstones!: Table<Tombstone, string>;
 
@@ -162,6 +164,19 @@ export class RepeatDatabase extends Dexie {
       settings: "key",
       tombstones: "id, table, deletedAt"
     });
+    // A tracked bedtime lives only on this device, like a running timer.
+    this.version(5).stores({
+      disciplines: "id, enabled, sortOrder, kind, archivedAt, folderId",
+      disciplineFolders: "id, sortOrder",
+      activities: "id, disciplineId, localDate, occurredAt, bookId, [disciplineId+localDate], [localDate+occurredAt]",
+      waterPresets: "id, sortOrder",
+      books: "id, status, updatedAt",
+      chapters: "id, bookId",
+      activeTimers: "id",
+      activeSleep: "id",
+      settings: "key",
+      tombstones: "id, table, deletedAt"
+    });
     this.on("populate", () => seedDatabase(this));
   }
 }
@@ -178,5 +193,5 @@ export async function recordTombstone(table: string, rowId: string, deletedAt = 
   await db.tombstones.put({ id: `${table}:${rowId}`, table, rowId, deletedAt });
 }
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 export const SCHEMA_VERSION = 2;

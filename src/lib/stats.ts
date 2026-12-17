@@ -511,12 +511,22 @@ export interface SleepStats {
  * rather than calendar days.
  */
 export function buildSleepNights(sleepEvents: Activity[], wakeEvents: Activity[]): SleepNight[] {
+  // A tracked bedtime session saves bedtime, wake time and duration in one record.
+  const tracked = sleepEvents.filter((activity) => activity.endedAt && (activity.durationSec ?? 0) > 0);
+  const nights: SleepNight[] = tracked.map((activity) => ({
+    date: toDateKey(new Date(activity.endedAt!)),
+    bed: activity.occurredAt,
+    wake: activity.endedAt!,
+    minutes: (activity.durationSec ?? 0) / 60
+  }));
+  const trackedIds = new Set(tracked.map((activity) => activity.id));
   const events = [
-    ...sleepEvents.map((activity) => ({ at: activity.occurredAt, date: activity.localDate, kind: "sleep" as const })),
+    ...sleepEvents
+      .filter((activity) => !trackedIds.has(activity.id))
+      .map((activity) => ({ at: activity.occurredAt, date: activity.localDate, kind: "sleep" as const })),
     ...wakeEvents.map((activity) => ({ at: activity.occurredAt, date: activity.localDate, kind: "wake" as const }))
   ].sort((a, b) => a.at.localeCompare(b.at));
 
-  const nights: SleepNight[] = [];
   let bedtime: string | null = null;
   for (const event of events) {
     if (event.kind === "sleep") {
@@ -530,7 +540,7 @@ export function buildSleepNights(sleepEvents: Activity[], wakeEvents: Activity[]
     }
     bedtime = null;
   }
-  return nights;
+  return nights.sort((a, b) => a.wake.localeCompare(b.wake));
 }
 
 function clockLabel(minutes: number): string {

@@ -10,6 +10,7 @@ import {
   validateDisciplineInput
 } from "./validation";
 import type {
+  ActiveSleep,
   ActiveTimer,
   Activity,
   ActivityPatch,
@@ -608,6 +609,54 @@ export async function resumeTimer(): Promise<ActiveTimer | undefined> {
 
 export async function clearTimer(): Promise<void> {
   await db.activeTimers.delete("active");
+}
+
+export async function getActiveSleep(): Promise<ActiveSleep | undefined> {
+  return db.activeSleep.get("active");
+}
+
+/** Starts bedtime tracking at `at` (usually now). Only one bedtime session can run. */
+export async function startSleepSession(at: string | Date = new Date()): Promise<ActiveSleep> {
+  const start = new Date(at);
+  if (Number.isNaN(start.getTime())) throw new ValidationError("That bedtime is not valid.");
+  if (start.getTime() > Date.now() + 60_000) throw new ValidationError("Bedtime cannot be in the future.");
+  const existing = await db.activeSleep.get("active");
+  if (existing) throw new ValidationError("Sleep tracking is already active.");
+  const session: ActiveSleep = { id: "active", startedAt: start.toISOString(), updatedAt: nowIso() };
+  await db.activeSleep.put(session);
+  return session;
+}
+
+/** Ends tracking without saving a sleep entry. */
+export async function cancelSleepSession(): Promise<void> {
+  await db.activeSleep.delete("active");
+}
+
+/**
+ * Saves the tracked night as one sleep entry: bedtime, wake-up time and total
+ * duration. Works across midnight because the duration is the gap between them.
+ */
+export async function finishSleepSession(wakeAt: string | Date = new Date()): Promise<Activity> {
+  const session = await db.activeSleep.get("active");
+  if (!session) throw new ValidationError("No bedtime session is running.");
+  const wake = new Date(wakeAt);
+  if (Number.isNaN(wake.getTime())) throw new ValidationError("Choose a valid wake-up time.");
+  if (wake.getTime() > Date.now() + 60_000) throw new ValidationError("Wake-up time cannot be in the future.");
+  const gapMs = wake.getTime() - new Date(session.startedAt).getTime();
+  if (gapMs <= 0) throw new ValidationError("Wake-up time must be after bedtime.");
+  if (gapMs > 24 * 60 * 60 * 1000) throw new ValidationError("Wake-up time must be within 24 hours of bedtime.");
+  const durationSec = Math.max(1, Math.round(gapMs / 1000));
+  const activity = await createActivity({
+    disciplineId: "sleep",
+    occurredAt: session.startedAt,
+    endedAt: wake.toISOString(),
+    durationSec,
+    value: 1,
+    unit: "log",
+    source: "timer"
+  });
+  await db.activeSleep.delete("active");
+  return activity;
 }
 
 export async function saveTimerSession(timer: ActiveTimer): Promise<Activity> {

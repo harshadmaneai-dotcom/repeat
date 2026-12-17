@@ -15,19 +15,24 @@ import androidx.core.app.NotificationManagerCompat;
 import java.util.Locale;
 
 /**
- * Builds the two timer notifications. The countdown notification lets Android draw the
- * remaining time itself, so it keeps ticking when the app is not running.
+ * Builds the ongoing notifications for active timers and bedtime tracking, plus
+ * the alarm notification. Android draws the ticking time itself (chronometer), so
+ * the time stays accurate while Kivo is in the background or the screen is locked.
  */
 final class TimerNotification {
 
     static final String CHANNEL_TIMER = "meditation_timer";
+    static final String CHANNEL_SLEEP = "sleep_tracking";
     static final String CHANNEL_ALARM = "meditation_alarm";
     static final int ID_TIMER = 7101;
     static final int ID_ALARM = 7102;
     static final int ID_ALARM_FALLBACK = 7103;
+    static final int ID_SLEEP = 7104;
 
-    private static final String DEEP_LINK = "kivo://meditation/session";
-    private static final int REQUEST_OPEN = 7200;
+    private static final String OPEN_LINK_BASE = "kivo://open?path=";
+    private static final int REQUEST_OPEN_TIMER = 7200;
+    private static final int REQUEST_OPEN_SLEEP = 7205;
+    private static final int REQUEST_OPEN_ALARM = 7206;
     private static final int REQUEST_STOP = 7201;
 
     private TimerNotification() {}
@@ -37,50 +42,54 @@ final class TimerNotification {
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
 
-        if (manager.getNotificationChannel(CHANNEL_TIMER) == null) {
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL_TIMER,
-                "Meditation countdown",
-                NotificationManager.IMPORTANCE_LOW
-            );
-            channel.setDescription("Shows the time left in a meditation session.");
-            channel.setShowBadge(false);
-            manager.createNotificationChannel(channel);
-        }
+        NotificationChannel timer = new NotificationChannel(
+            CHANNEL_TIMER,
+            "Active timers",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        timer.setDescription("Shows the time left or elapsed in a running session.");
+        timer.setShowBadge(false);
+        manager.createNotificationChannel(timer);
 
-        if (manager.getNotificationChannel(CHANNEL_ALARM) == null) {
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ALARM,
-                "Meditation alarm",
-                NotificationManager.IMPORTANCE_HIGH
-            );
-            channel.setDescription("Rings when a meditation session finishes.");
-            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            AudioAttributes attributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
-            channel.setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, attributes);
-            channel.enableVibration(true);
-            channel.setVibrationPattern(new long[] { 0, 500, 250, 500, 250, 800 });
-            manager.createNotificationChannel(channel);
-        }
-    }
+        NotificationChannel sleep = new NotificationChannel(
+            CHANNEL_SLEEP,
+            "Sleep tracking",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        sleep.setDescription("Shows the time elapsed since bedtime tracking started.");
+        sleep.setShowBadge(false);
+        manager.createNotificationChannel(sleep);
 
-    /** Tapping any timer notification opens Kivo on the meditation page. */
-    static PendingIntent openApp(Context context) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(DEEP_LINK));
-        intent.setClass(context, MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
-        return PendingIntent.getActivity(context, REQUEST_OPEN, intent, flags);
+        NotificationChannel alarm = new NotificationChannel(
+            CHANNEL_ALARM,
+            "Session alarm",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        alarm.setDescription("Rings when a countdown session finishes.");
+        alarm.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        AudioAttributes attributes = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+        alarm.setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, attributes);
+        alarm.enableVibration(true);
+        alarm.setVibrationPattern(new long[] { 0, 500, 250, 500, 250, 800 });
+        manager.createNotificationChannel(alarm);
     }
 
     private static int immutableFlags() {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
         return flags;
+    }
+
+    /** Tapping the notification opens Kivo at the given in-app path. */
+    static PendingIntent openApp(Context context, String path, int requestCode) {
+        String safePath = path == null || !path.startsWith("/") || path.startsWith("//") ? "/" : path;
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(OPEN_LINK_BASE + Uri.encode(safePath)));
+        intent.setClass(context, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(context, requestCode, intent, immutableFlags());
     }
 
     /** "09:42" or "1:09:42", rounded up so it never shows zero while time is left. */
@@ -93,11 +102,32 @@ final class TimerNotification {
         return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
-    static Notification countdown(Context context, long endAtMs, long remainingMs, boolean paused) {
+    private static String cleanTitle(String title) {
+        if (title == null) return "Timer";
+        String trimmed = title.trim();
+        return trimmed.isEmpty() ? "Timer" : trimmed;
+    }
+
+    /**
+     * countdown = time left (paired with the alarm), elapsed = time since start.
+     */
+    static Notification timer(
+        Context context,
+        String kind,
+        String title,
+        boolean paused,
+        long remainingMs,
+        Long endAtMs,
+        long elapsedMs,
+        Long runStartedAtMs,
+        String openPath
+    ) {
         ensureChannels(context);
+        boolean countdown = "countdown".equals(kind);
+        String name = cleanTitle(title);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_TIMER)
             .setSmallIcon(R.drawable.ic_stat_timer)
-            .setContentIntent(openApp(context))
+            .setContentIntent(openApp(context, openPath, REQUEST_OPEN_TIMER))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -107,22 +137,36 @@ final class TimerNotification {
 
         if (paused) {
             builder
-                .setContentTitle("Meditation paused")
-                .setContentText(clock(remainingMs) + " left · tap to resume")
+                .setContentTitle(name + " paused")
+                .setContentText(countdown
+                    ? clock(remainingMs) + " left · tap to resume"
+                    : clock(elapsedMs) + " elapsed · tap to resume")
                 .setShowWhen(false)
                 .setUsesChronometer(false);
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            builder
-                .setContentTitle("Meditation in progress")
-                .setContentText("Time left")
-                .setWhen(endAtMs)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true);
+            if (countdown) {
+                long end = endAtMs != null ? endAtMs : System.currentTimeMillis() + Math.max(0L, remainingMs);
+                builder
+                    .setContentTitle(name)
+                    .setContentText("Time left")
+                    .setWhen(end)
+                    .setShowWhen(true)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true);
+            } else {
+                long base = System.currentTimeMillis() - Math.max(0L, elapsedMs);
+                builder
+                    .setContentTitle(name)
+                    .setContentText("Elapsed")
+                    .setWhen(base)
+                    .setShowWhen(true)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(false);
+            }
         } else {
             builder
-                .setContentTitle("Meditation in progress")
-                .setContentText(clock(remainingMs) + " left")
+                .setContentTitle(name)
+                .setContentText(countdown ? clock(remainingMs) + " left" : clock(elapsedMs) + " elapsed")
                 .setShowWhen(false)
                 .setUsesChronometer(false);
         }
@@ -130,11 +174,11 @@ final class TimerNotification {
         return builder.build();
     }
 
-    static void showCountdown(Context context, Notification notification) {
+    static void showTimer(Context context, Notification notification) {
         try {
             NotificationManagerCompat.from(context).notify(ID_TIMER, notification);
         } catch (SecurityException error) {
-            // Notifications are blocked. The in-app countdown still runs.
+            // Notifications are blocked. The in-app timer still runs.
         }
     }
 
@@ -146,16 +190,63 @@ final class TimerNotification {
         }
     }
 
+    static Notification sleep(Context context, long startedAtMs, String openPath) {
+        ensureChannels(context);
+        long start = startedAtMs > 0 ? startedAtMs : System.currentTimeMillis();
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_SLEEP)
+            .setSmallIcon(R.drawable.ic_stat_timer)
+            .setContentIntent(openApp(context, openPath, REQUEST_OPEN_SLEEP))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentTitle("Sleep tracking active");
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            builder
+                .setContentText("Elapsed · tap to open")
+                .setWhen(start)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(false);
+        } else {
+            builder
+                .setContentText(clock(System.currentTimeMillis() - start) + " elapsed · tap to open")
+                .setShowWhen(false)
+                .setUsesChronometer(false);
+        }
+        return builder.build();
+    }
+
+    static void showSleep(Context context, Notification notification) {
+        try {
+            NotificationManagerCompat.from(context).notify(ID_SLEEP, notification);
+        } catch (SecurityException error) {
+            // Notifications are blocked. Bedtime tracking still runs in the app.
+        }
+    }
+
+    static void cancelSleep(Context context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(ID_SLEEP);
+        } catch (Exception ignored) {
+            // Nothing posted.
+        }
+    }
+
     static Notification alarm(Context context) {
         ensureChannels(context);
         Intent stop = new Intent(context, MeditationAlarmService.class).setAction(MeditationAlarmService.ACTION_STOP);
         PendingIntent stopIntent = PendingIntent.getService(context, REQUEST_STOP, stop, immutableFlags());
+        PendingIntent open = openApp(context, "/meditation", REQUEST_OPEN_ALARM);
         return new NotificationCompat.Builder(context, CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_stat_timer)
             .setContentTitle("Meditation complete")
             .setContentText("Your session is finished. Tap to open Kivo.")
-            .setContentIntent(openApp(context))
-            .setFullScreenIntent(openApp(context), true)
+            .setContentIntent(open)
+            .setFullScreenIntent(open, true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -172,7 +263,7 @@ final class TimerNotification {
             .setSmallIcon(R.drawable.ic_stat_timer)
             .setContentTitle("Meditation complete")
             .setContentText("Your session is finished. Tap to open Kivo.")
-            .setContentIntent(openApp(context))
+            .setContentIntent(openApp(context, "/meditation", REQUEST_OPEN_ALARM))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setAutoCancel(true)

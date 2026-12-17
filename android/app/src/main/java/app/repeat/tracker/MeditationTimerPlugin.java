@@ -27,29 +27,44 @@ public class MeditationTimerPlugin extends Plugin {
     private static final int ALARM_REQUEST_CODE = 7100;
     private static final String FIRE_ACTION = "app.repeat.tracker.action.FIRE_ALARM";
 
+    /** JavaScript numbers can arrive as Integer, Long or Double. Read all three. */
+    private static Long number(PluginCall call, String name) {
+        Object value = call.getData().opt(name);
+        if (value instanceof Number) return ((Number) value).longValue();
+        return null;
+    }
+
     @PluginMethod
     public void sync(PluginCall call) {
         Context context = getContext();
-        boolean countdown = Boolean.TRUE.equals(call.getBoolean("countdown", false));
+        boolean visible = Boolean.TRUE.equals(call.getBoolean("visible", false));
+        String kind = call.getString("kind", "countdown");
+        String title = call.getString("title", "Timer");
+        String openPath = call.getString("openPath", "/");
         boolean paused = Boolean.TRUE.equals(call.getBoolean("paused", false));
         boolean alarm = Boolean.TRUE.equals(call.getBoolean("alarm", false));
-        Long endAtMs = call.getLong("endAtMs");
-        Long remainingMs = call.getLong("remainingMs");
+        Long endAtMs = number(call, "endAtMs");
+        Long remainingMs = number(call, "remainingMs");
+        Long elapsedMs = number(call, "elapsedMs");
+        Long runStartedAtMs = number(call, "runStartedAtMs");
 
         cancelAlarm(context);
         TimerNotification.ensureChannels(context);
 
-        if (countdown) {
+        if (visible) {
             long left = remainingMs == null ? 0L : Math.max(0L, remainingMs);
-            long end = endAtMs == null ? System.currentTimeMillis() + left : endAtMs;
-            TimerNotification.showCountdown(context, TimerNotification.countdown(context, end, left, paused));
+            long elapsed = elapsedMs == null ? 0L : Math.max(0L, elapsedMs);
+            TimerNotification.showTimer(
+                context,
+                TimerNotification.timer(context, kind, title, paused, left, endAtMs, elapsed, runStartedAtMs, openPath)
+            );
         } else {
             TimerNotification.cancelCountdown(context);
         }
 
         boolean exact = true;
-        if (alarm && !paused && endAtMs != null && endAtMs > System.currentTimeMillis()) {
-            exact = scheduleAlarm(context, endAtMs);
+        if (visible && alarm && !paused && endAtMs != null && endAtMs > System.currentTimeMillis()) {
+            exact = scheduleAlarm(context, endAtMs, openPath);
         }
 
         JSObject result = new JSObject();
@@ -58,7 +73,24 @@ public class MeditationTimerPlugin extends Plugin {
         call.resolve(result);
     }
 
-    private boolean scheduleAlarm(Context context, long endAtMs) {
+    /** Shows or clears the bedtime tracking notification. It has its own ID and link. */
+    @PluginMethod
+    public void syncSleep(PluginCall call) {
+        Context context = getContext();
+        boolean active = Boolean.TRUE.equals(call.getBoolean("active", false));
+        Long startedAtMs = number(call, "startedAtMs");
+        String openPath = call.getString("openPath", "/sleep");
+        TimerNotification.ensureChannels(context);
+        if (active) {
+            long start = startedAtMs == null ? System.currentTimeMillis() : startedAtMs;
+            TimerNotification.showSleep(context, TimerNotification.sleep(context, start, openPath));
+        } else {
+            TimerNotification.cancelSleep(context);
+        }
+        call.resolve();
+    }
+
+    private boolean scheduleAlarm(Context context, long endAtMs, String openPath) {
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (manager == null) return false;
         PendingIntent pending = alarmIntent(context);
@@ -75,7 +107,7 @@ public class MeditationTimerPlugin extends Plugin {
 
         if (exact) {
             try {
-                manager.setAlarmClock(new AlarmManager.AlarmClockInfo(endAtMs, TimerNotification.openApp(context)), pending);
+                manager.setAlarmClock(new AlarmManager.AlarmClockInfo(endAtMs, TimerNotification.openApp(context, openPath, 7206)), pending);
                 return true;
             } catch (SecurityException error) {
                 exact = false;

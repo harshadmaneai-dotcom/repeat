@@ -19,7 +19,6 @@ import {
   dismissNativeAlarm,
   isAndroidApp,
   openTimerSetting,
-  syncNativeTimer,
   timerStatus,
   type TimerSettingTarget,
   type TimerStatus
@@ -36,7 +35,7 @@ import {
   timerElapsedMs
 } from "../../lib/repo";
 import { formatAmount, groupByDate, progressForDate, streakFor, timerStats } from "../../lib/stats";
-import { describeLength, formatCountdown, SESSION_LENGTHS, sessionNeedsAlert, sessionRemainingMs, timerPlan } from "../../lib/sessionTimer";
+import { describeLength, formatCountdown, SESSION_LENGTHS, sessionNeedsAlert, sessionRemainingMs } from "../../lib/sessionTimer";
 import { useLogWhen } from "../../lib/useLogWhen";
 import { useLogIntent } from "../../lib/logIntent";
 import type { Activity } from "../../lib/types";
@@ -78,7 +77,6 @@ export function MeditationPage() {
   /** Remembers which session already rang, so one session never rings twice. */
   const alerting = useRef<string | null>(null);
   const testTimer = useRef<number | null>(null);
-  const syncedPlan = useRef<string | null>(null);
   const [nativeStatus, setNativeStatus] = useState<TimerStatus | null>(null);
 
   const alertsEnabled = alertSetting ? alertSetting.value !== false : true;
@@ -105,21 +103,6 @@ export function MeditationPage() {
   const finished = Boolean(timer) && remainingMs === 0;
   const remainingFraction = remainingMs != null && plannedSeconds > 0 ? remainingMs / (plannedSeconds * 1000) : 0;
   const countdown = timer && remainingMs != null ? formatCountdown(remainingMs) : "";
-  // The end time comes from the saved start, so it does not drift while the app is away.
-  const endsAtMs =
-    timer && timer.state === "running" && timer.targetSeconds != null
-      ? new Date(timer.runStartedAt).getTime() + timer.targetSeconds * 1000 - timer.accumulatedMs
-      : null;
-  const plan = timerPlan({
-    present: Boolean(timer),
-    state: timer?.state ?? "running",
-    remainingMs: timer ? remainingMs : null,
-    endsAtMs,
-    alerts: alertsEnabled
-  });
-  const planSignature = `${plan.countdown}|${plan.paused}|${plan.alarm}|${plan.endsAtMs ?? 0}|${
-    plan.paused ? Math.ceil(plan.remainingMs / 1000) : 0
-  }`;
 
   useEffect(() => {
     if (!timer || timer.state !== "running") return;
@@ -161,21 +144,6 @@ export function MeditationPage() {
       if (next) setNativeStatus(next);
     });
   };
-
-  // The native side owns the countdown notification and the scheduled alarm.
-  useEffect(() => {
-    if (!isAndroidApp()) return;
-    if (syncedPlan.current === planSignature) return;
-    syncedPlan.current = planSignature;
-    void syncNativeTimer({
-      countdown: plan.countdown,
-      paused: plan.paused,
-      alarm: plan.alarm,
-      endAtMs: plan.endsAtMs,
-      remainingMs: plan.remainingMs,
-      targetSeconds: plannedSeconds
-    });
-  }, [planSignature]);
 
   // Refresh the permission card when the page opens or the session changes.
   useEffect(() => {

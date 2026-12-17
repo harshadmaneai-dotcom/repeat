@@ -131,10 +131,10 @@ export async function importBackup(file: File, mode: "merge" | "replace"): Promi
   }
   const backup = validateBackup(parsed);
   const folders = Array.isArray(backup.data.disciplineFolders) ? backup.data.disciplineFolders : [];
-  const tables = [db.disciplineFolders, db.disciplines, db.activities, db.waterPresets, db.books, db.chapters, db.settings, db.activeTimers];
+  const tables = [db.disciplineFolders, db.disciplines, db.activities, db.waterPresets, db.books, db.chapters, db.settings, db.activeTimers, db.activeSleep];
   await db.transaction("rw", tables, async () => {
     if (mode === "replace") {
-      await Promise.all([db.disciplineFolders.clear(), db.disciplines.clear(), db.activities.clear(), db.waterPresets.clear(), db.books.clear(), db.chapters.clear(), db.settings.clear(), db.activeTimers.clear()]);
+      await Promise.all([db.disciplineFolders.clear(), db.disciplines.clear(), db.activities.clear(), db.waterPresets.clear(), db.books.clear(), db.chapters.clear(), db.settings.clear(), db.activeTimers.clear(), db.activeSleep.clear()]);
     }
     await db.disciplineFolders.bulkPut(folders);
     await db.disciplines.bulkPut(backup.data.disciplines);

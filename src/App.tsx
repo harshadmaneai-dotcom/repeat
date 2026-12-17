@@ -16,6 +16,7 @@ import { ReadingPage } from "./pages/trackers/Reading";
 import { SleepPage } from "./pages/Sleep";
 import { DisciplineTrackerPage } from "./pages/trackers/Generic";
 import { useSession } from "./lib/auth";
+import { pathFromKivoUrl } from "./lib/deepLink";
 
 function BootScreen() {
   return (
@@ -32,14 +33,15 @@ function BootScreen() {
   );
 }
 
-/** Opens the meditation page when the timer notification is tapped. */
+/** Opens the session shown in a tapped notification. */
 function useTimerDeepLink() {
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const open = (url?: string | null) => {
-      if (url && url.includes("meditation")) navigate("/meditation", { replace: true });
+      const path = pathFromKivoUrl(url);
+      if (path) navigate(path, { replace: true });
     };
     void NativeApp.getLaunchUrl()
       .then((result) => open(result?.url))

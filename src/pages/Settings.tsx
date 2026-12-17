@@ -174,7 +174,7 @@ export function SettingsPage() {
       <PageHeader
         eyebrow="Make it yours"
         title="Settings"
-        description="Targets, data and updates. Your history is stored on this device first, then synced to your account."
+        description="Targets, data and updates. Your history is stored on this device first. Sign in to sync it to your account."
         action={<Pill tone="success"><ShieldCheck size={10} /> Local-first</Pill>}
       />
 

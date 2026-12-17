@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import type { SleepNotification, TimerNotification } from "./sessionNotifications";
 
 export type TimerSettingTarget = "notifications" | "exactAlarm" | "battery" | "fullScreen";
 
@@ -15,19 +16,12 @@ export interface TimerStatus {
   ringing: boolean;
 }
 
-export interface TimerSyncOptions {
-  /** Show the countdown in the notification panel. */
-  countdown: boolean;
-  paused: boolean;
-  /** Schedule the alarm for `endAtMs`. */
-  alarm: boolean;
-  endAtMs: number | null;
-  remainingMs: number;
-  targetSeconds: number;
-}
+export type TimerSyncOptions = TimerNotification;
+export type SleepSyncOptions = SleepNotification;
 
 interface MeditationTimerPlugin {
   sync(options: TimerSyncOptions): Promise<{ exactAlarm: boolean; notifications: boolean }>;
+  syncSleep(options: SleepSyncOptions): Promise<void>;
   stopAlarm(): Promise<void>;
   status(): Promise<TimerStatus>;
   openSettings(options: { target: TimerSettingTarget }): Promise<void>;
@@ -35,18 +29,46 @@ interface MeditationTimerPlugin {
 
 const plugin = registerPlugin<MeditationTimerPlugin>("MeditationTimer");
 
+const CLEARED_TIMER: TimerSyncOptions = {
+  visible: false,
+  kind: "countdown",
+  title: "Timer",
+  paused: false,
+  alarm: false,
+  endAtMs: null,
+  remainingMs: 0,
+  elapsedMs: 0,
+  runStartedAtMs: null,
+  openPath: "/"
+};
+
 /** True only inside the Android app, where the native timer exists. */
 export function isAndroidApp(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
 
-/** Sets the countdown notification and the scheduled alarm in one step. */
+/** Sets the active timer notification and the scheduled alarm in one step. */
 export async function syncNativeTimer(options: TimerSyncOptions): Promise<void> {
   if (!isAndroidApp()) return;
   try {
     await plugin.sync(options);
   } catch {
     // An older build without the plugin keeps the in-app timer working.
+  }
+}
+
+/** Removes the timer notification and cancels any pending alarm. */
+export async function clearNativeTimer(): Promise<void> {
+  await syncNativeTimer(CLEARED_TIMER);
+}
+
+/** Shows or clears the bedtime tracking notification. */
+export async function syncNativeSleep(options: SleepSyncOptions): Promise<void> {
+  if (!isAndroidApp()) return;
+  try {
+    await plugin.syncSleep(options);
+  } catch {
+    // The in-app bedtime tracker still works without a notification.
   }
 }
 

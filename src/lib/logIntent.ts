@@ -1,18 +1,21 @@
 import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 
 /**
  * Quick Log links use ?log=1 to open the page's real logging form.
  * It only scrolls and focuses; it never saves an entry by itself.
+ * The query lives in the hash route, so read it from the router location.
  */
 export function useLogIntent(ready: boolean, onOpen?: () => void) {
   const handled = useRef(false);
   const callback = useRef(onOpen);
   callback.current = onOpen;
+  const location = useLocation();
 
   useEffect(() => {
     if (!ready || handled.current) return;
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(location.search);
     if (params.get("log") !== "1") return;
     handled.current = true;
     callback.current?.();
@@ -35,5 +38,5 @@ export function useLogIntent(ready: boolean, onOpen?: () => void) {
       window.clearTimeout(first);
       window.clearTimeout(second);
     };
-  }, [ready]);
+  }, [ready, location.search]);
 }

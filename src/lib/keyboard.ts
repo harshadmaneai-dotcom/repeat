@@ -126,6 +126,7 @@ const KeyboardInset = registerPlugin<KeyboardInsetPlugin>("KeyboardInset");
 
 let started = false;
 let baselineHeight = 0;
+let baselineWidth = 0;
 let nativeInset = 0;
 let currentViewport: KeyboardViewport = DEFAULT_VIEWPORT;
 let nativeHandle: PluginListenerHandle | null = null;
@@ -153,8 +154,15 @@ function refreshViewport() {
   if (typeof window === "undefined") return;
   const visual = window.visualViewport;
   const innerHeight = window.innerHeight;
-  if (nativeInset === 0) baselineHeight = innerHeight;
-  if (baselineHeight <= 0) baselineHeight = innerHeight;
+  const innerWidth = window.innerWidth;
+  // Keep the full-height baseline for this width. Resize can fire before the native
+  // inset arrives, so a smaller innerHeight must not replace the baseline.
+  if (baselineHeight <= 0 || baselineWidth !== innerWidth) {
+    baselineWidth = innerWidth;
+    baselineHeight = innerHeight;
+  } else if (nativeInset === 0 && innerHeight > baselineHeight) {
+    baselineHeight = innerHeight;
+  }
   const next = computeKeyboardViewport({
     visualHeight: visual?.height ?? innerHeight,
     visualTop: visual?.offsetTop ?? 0,
@@ -169,6 +177,7 @@ function ensureStarted() {
   if (started || typeof window === "undefined") return;
   started = true;
   baselineHeight = window.innerHeight;
+  baselineWidth = window.innerWidth;
   window.addEventListener("resize", refreshViewport);
   window.addEventListener("orientationchange", refreshViewport);
   window.addEventListener("pageshow", refreshViewport);
@@ -176,14 +185,16 @@ function ensureStarted() {
   window.visualViewport?.addEventListener("scroll", refreshViewport);
 
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+    // The native plugin reports device pixels; layout metrics are in CSS pixels.
+    const toCssPixels = (value: number) => Math.max(0, value) / (window.devicePixelRatio || 1);
     void KeyboardInset.getInset()
       .then((result) => {
-        nativeInset = Math.max(0, Number(result?.inset) || 0);
+        nativeInset = toCssPixels(Number(result?.inset) || 0);
         refreshViewport();
       })
       .catch(() => undefined);
     void KeyboardInset.addListener("change", (event) => {
-      nativeInset = Math.max(0, Number(event?.inset) || 0);
+      nativeInset = toCssPixels(Number(event?.inset) || 0);
       refreshViewport();
     })
       .then((handle) => {

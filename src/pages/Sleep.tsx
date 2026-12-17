@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Moon, Sunrise } from "lucide-react";
 import { db } from "../lib/db";
-import { formatMinutes, formatShortDate, formatTime, relativeDayLabel, todayKey } from "../lib/date";
-import { createActivity } from "../lib/repo";
-import { successFeedback, tapFeedback } from "../lib/alerts";
+import { formatMinutes, formatSeconds, formatShortDate, formatTime, relativeDayLabel, toDateKey, todayKey } from "../lib/date";
+import { cancelSleepSession, createActivity, finishSleepSession, startSleepSession } from "../lib/repo";
+import { requestAlertPermission, successFeedback, tapFeedback } from "../lib/alerts";
 import { useLogWhen } from "../lib/useLogWhen";
 import { useLogIntent } from "../lib/logIntent";
 import { buildSleepNights, groupByDate, sleepStats } from "../lib/stats";
@@ -29,11 +29,33 @@ export function SleepPage() {
   );
   const toast = useToast();
   const [editing, setEditing] = useState<Activity | null>(null);
+  const active = useLiveQuery(() => db.activeSleep.get("active"), [], undefined);
   const bedWhen = useLogWhen();
   const wakeWhen = useLogWhen();
+  const wakeTrackWhen = useLogWhen();
+  const [now, setNow] = useState(Date.now());
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useLogIntent(Boolean(sleepDiscipline));
+
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    const bump = () => setNow(Date.now());
+    document.addEventListener("visibilitychange", bump);
+    window.addEventListener("focus", bump);
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", bump);
+      window.removeEventListener("focus", bump);
+    };
+  }, [active?.startedAt, active]);
+
+  useEffect(() => {
+    setConfirmCancel(false);
+  }, [active?.startedAt]);
 
   const sleepEvents = useMemo(() => activities.filter((activity) => activity.disciplineId === "sleep"), [activities]);
   const wakeEvents = useMemo(() => activities.filter((activity) => activity.disciplineId === "wake"), [activities]);
@@ -73,6 +95,57 @@ export function SleepPage() {
     }
   };
 
+  const startBedtime = async () => {
+    if (busy) return;
+    setBusy(true);
+    tapFeedback();
+    try {
+      const session = await startSleepSession(new Date());
+      void requestAlertPermission();
+      setError(null);
+      toast(`Bedtime started · ${formatTime(session.startedAt)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start bedtime tracking.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const endSleep = async (wakeAt: Date | string, reset: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const activity = await finishSleepSession(wakeAt);
+      reset();
+      setError(null);
+      successFeedback();
+      toast(`Sleep saved · ${formatMinutes((activity.durationSec ?? 0) / 60)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that sleep entry.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelBedtime = async () => {
+    if (!active || busy) return;
+    if (!confirmCancel) {
+      setConfirmCancel(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await cancelSleepSession();
+      setConfirmCancel(false);
+      toast("Sleep tracking canceled");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel sleep tracking.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activeElapsedSec = active ? Math.max(0, (now - new Date(active.startedAt).getTime()) / 1000) : 0;
   const last = stats.lastNight;
   const peak = Math.max(9 * 60, ...nights.slice(-14).map((night) => night.minutes));
   const recentNights = [...nights].slice(-14).reverse();
@@ -82,7 +155,7 @@ export function SleepPage() {
       <PageHeader
         eyebrow="Discipline"
         title="Sleep"
-        description="Log when you went to bed and when you woke up. Duration comes from those two moments."
+        description="Track your night live, or log a bedtime and wake-up you remember. Duration comes from those two moments."
         action={
           <Pill tone={last ? "success" : "neutral"}>
             {last ? <><Check size={10} /> {formatMinutes(last.minutes)}</> : "No nights yet"}
@@ -133,6 +206,74 @@ export function SleepPage() {
           ) : null}
         </div>
       </GlowCard>
+
+      <Card className={cn("p-4 sm:p-5", active && "border-[#8b8cf7]/30 bg-[#8b8cf7]/[0.06]")}>
+        <SectionHeader
+          title={active ? "Sleep tracking active" : "Track tonight's sleep"}
+          description={
+            active
+              ? "Kivo keeps a live notification with the time elapsed until you stop."
+              : "Start bedtime when you go to sleep, then tap I'm awake when you wake up."
+          }
+          action={active ? <Pill tone="success"><Moon size={10} /> Live</Pill> : null}
+        />
+        {active ? (
+          <div className="mt-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-[11rem]">
+                <p className="text-[11px] text-white/45">Elapsed</p>
+                <p
+                  className="mt-1 break-words text-[34px] font-semibold leading-tight tracking-[-0.03em] tabular-nums text-white"
+                  aria-label="Elapsed sleep time"
+                >
+                  {formatSeconds(activeElapsedSec)}
+                </p>
+                <p className="mt-1.5 text-[11.5px] leading-5 text-white/40">
+                  Bedtime {formatTime(active.startedAt)} · {formatShortDate(toDateKey(new Date(active.startedAt)))}
+                </p>
+              </div>
+              <Button onClick={() => void endSleep(new Date(), () => undefined)} disabled={busy}>
+                <Sunrise size={14} /> I'm awake
+              </Button>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+              <p className="text-[12px] font-medium text-white/75">Forgot to stop tracking?</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-white/35">
+                Enter your actual wake-up time. Kivo saves bedtime, wake-up time and total duration as one sleep entry.
+              </p>
+              <div className="mt-3">
+                <WhenField value={wakeTrackWhen.value} onChange={wakeTrackWhen.setValue} label="Woke up at" />
+              </div>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void endSleep(wakeTrackWhen.at(), wakeTrackWhen.reset)}
+                >
+                  <Sunrise size={13} /> Save wake-up time
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-3 flex justify-end">
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => void cancelBedtime()}>
+                {confirmCancel ? "Confirm cancel" : "Cancel tracking"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 basis-[13rem] text-[11.5px] leading-5 text-white/40">
+              Start bedtime when you go to sleep. Kivo keeps the time in your notification panel, even when the app is in the background.
+            </p>
+            <Button onClick={() => void startBedtime()} disabled={busy}>
+              <Moon size={14} /> Start bedtime
+            </Button>
+          </div>
+        )}
+      </Card>
 
       <div className="stat-grid-4">
         <StatTile label="Nights tracked" value={stats.nights} />

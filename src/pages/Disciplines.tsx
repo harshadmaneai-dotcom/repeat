@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Folder, FolderPlus, Pencil, Plus, Trash2 } from "lucide-react";
@@ -35,7 +35,6 @@ import {
   defaultUnitFor,
   previewAmountText,
   previewValueFor,
-  trackingExample,
   trackingLabel,
   unitIsSuggested,
   unitLabel
@@ -172,7 +171,8 @@ export function DisciplinesPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [customUnit, setCustomUnit] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [folderSheetOpen, setFolderSheetOpen] = useState(false);
   const [editingFolder, setEditingFolder] = useState<DisciplineFolder | null>(null);
   const [folderName, setFolderName] = useState("");
@@ -204,6 +204,13 @@ export function DisciplinesPage() {
 
   const editing = disciplines.find((discipline) => discipline.id === editingId) ?? null;
   const moving = disciplines.find((discipline) => discipline.id === moveId) ?? null;
+  const deleting = disciplines.find((discipline) => discipline.id === deleteTargetId) ?? null;
+  const deletingCount = deleting ? counts.get(deleting.id) ?? 0 : 0;
+
+  // A pending folder delete belongs to one folder only.
+  useEffect(() => {
+    setConfirmDeleteFolder(false);
+  }, [folderId]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -297,15 +304,13 @@ export function DisciplinesPage() {
 
   const remove = async (discipline: Discipline) => {
     if (discipline.kind === "builtin") return;
-    if (confirmDeleteId !== discipline.id) {
-      setConfirmDeleteId(discipline.id);
-      return;
-    }
+    setDeleteError(null);
     try {
       await deleteDiscipline(discipline.id);
-      setConfirmDeleteId(null);
+      setDeleteTargetId(null);
+      toast(`Deleted ${discipline.name}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete that discipline.");
+      setDeleteError(err instanceof Error ? err.message : "Could not delete that discipline.");
     }
   };
 
@@ -434,14 +439,9 @@ export function DisciplinesPage() {
         title={selectedFolder ? selectedFolder.name : "Disciplines"}
         description="Everything you track lives here. Build a habit or quit one, and turn any of them on or off."
         action={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button size="sm" variant="secondary" onClick={openNewFolder}>
-              <FolderPlus size={14} /> New Folder
-            </Button>
-            <Button size="sm" onClick={openCreate}>
-              <Plus size={14} /> New discipline
-            </Button>
-          </div>
+          <Button size="sm" onClick={openCreate}>
+            <Plus size={14} /> New discipline
+          </Button>
         }
       />
 
@@ -485,8 +485,10 @@ export function DisciplinesPage() {
         <Card className="flex flex-wrap items-center justify-between gap-2 p-3.5">
           <div className="min-w-0 flex-1 basis-[12rem]">
             <p className="break-words text-[12.5px] font-medium leading-snug text-white/80">{selectedFolder.name}</p>
-            <p className="mt-0.5 break-words text-[10.5px] leading-snug text-white/35">
-              {inView.length} {inView.length === 1 ? "discipline" : "disciplines"}. Moving a discipline here keeps its logs, history and streaks.
+            <p className={cn("mt-0.5 break-words text-[10.5px] leading-snug", confirmDeleteFolder ? "text-[#ffd27a]" : "text-white/35")}>
+              {confirmDeleteFolder
+                ? `Delete this folder? Its ${inView.length === 1 ? "discipline stays" : "disciplines stay"} in All Disciplines and move to Unfiled. Logs and streaks are kept.`
+                : `${inView.length} ${inView.length === 1 ? "discipline" : "disciplines"}. Moving a discipline here keeps its logs, history and streaks.`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -620,11 +622,6 @@ export function DisciplinesPage() {
                       <Button size="sm" variant="ghost" onClick={() => openEdit(discipline)}>
                         <Pencil size={13} /> Edit
                       </Button>
-                      {confirmDeleteId === discipline.id && discipline.kind === "custom" ? (
-                        <Button size="sm" variant="danger" onClick={() => void remove(discipline)}>
-                          <Trash2 size={13} /> Confirm delete
-                        </Button>
-                      ) : null}
                     </div>
                     <ActionMenu
                       label={`More options for ${discipline.name}`}
@@ -636,7 +633,10 @@ export function DisciplinesPage() {
                               label: "Delete",
                               icon: <Trash2 size={14} />,
                               tone: "danger" as const,
-                              onSelect: () => setConfirmDeleteId(discipline.id)
+                              onSelect: () => {
+                                setDeleteError(null);
+                                setDeleteTargetId(discipline.id);
+                              }
                             }]
                           : [])
                       ]}
@@ -654,6 +654,27 @@ export function DisciplinesPage() {
       </section>
 
       <ErrorText>{error && !formOpen ? error : undefined}</ErrorText>
+
+      <Sheet
+        open={Boolean(deleting)}
+        onClose={() => setDeleteTargetId(null)}
+        title={`Delete ${deleting?.name ?? "discipline"}?`}
+        description={
+          deletingCount
+            ? `This permanently deletes the discipline and its ${deletingCount} ${deletingCount === 1 ? "entry" : "entries"}. This cannot be undone. Export a backup first if you may want this history later.`
+            : "This permanently deletes the discipline. This cannot be undone."
+        }
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setDeleteTargetId(null)}>Cancel</Button>
+            <Button variant="danger" size="sm" onClick={() => deleting && void remove(deleting)}>
+              <Trash2 size={13} /> Delete discipline
+            </Button>
+          </div>
+        }
+      >
+        <ErrorText>{deleteError}</ErrorText>
+      </Sheet>
 
       <Sheet
         open={Boolean(moving)}
@@ -817,7 +838,6 @@ export function DisciplinesPage() {
                     description: option.example
                   }))}
                   onChange={(value) => changeTracking(value as TrackingType)}
-                  hint={trackingExample(form.tracking)}
                 />
               </Field>
               <Field label="Unit">

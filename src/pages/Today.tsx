@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowRight, Flame } from "lucide-react";
+import { ArrowRight, ChevronDown, Flame, Folder } from "lucide-react";
 import { db } from "../lib/db";
 import { formatDate, formatShortDate, fromDateKey, lastNDays, todayKey, weekdayLong, weekdayShort } from "../lib/date";
 import { disciplinePath, withoutSleepCompanion } from "../lib/nav";
 import { generalStats, groupByDate, isQuitDiscipline, progressForDate, quitStats } from "../lib/stats";
 import { activityStreak } from "../lib/stats";
-import type { Activity } from "../lib/types";
+import type { Activity, Discipline, DisciplineFolder } from "../lib/types";
 import { DisciplineCard } from "../components/tracker/DisciplineCard";
 import { QuickLog } from "../components/tracker/QuickLog";
 import { DayTimeline } from "../components/tracker/DayTimeline";
@@ -22,14 +22,35 @@ function greetingForHour(hour: number) {
   return "Good evening.";
 }
 
+interface TodayFolderSection {
+  id: string;
+  name: string;
+  disciplines: Discipline[];
+}
+
+/** Groups enabled disciplines by folder, with unknown and missing folders in Unfiled. */
+export function groupTodayByFolder(disciplines: Discipline[], folders: DisciplineFolder[]): TodayFolderSection[] {
+  const folderIds = new Set(folders.map((folder) => folder.id));
+  const sections: TodayFolderSection[] = folders.map((folder) => ({
+    id: folder.id,
+    name: folder.name,
+    disciplines: disciplines.filter((discipline) => discipline.folderId === folder.id)
+  }));
+  const unfiled = disciplines.filter((discipline) => !discipline.folderId || !folderIds.has(discipline.folderId));
+  if (unfiled.length) sections.push({ id: "unfiled", name: "Unfiled", disciplines: unfiled });
+  return sections.filter((section) => section.disciplines.length > 0);
+}
+
 export function TodayPage() {
   const navigate = useNavigate();
   const today = todayKey();
   const disciplines = useLiveQuery(() => db.disciplines.orderBy("sortOrder").toArray(), [], []);
+  const folders = useLiveQuery(() => db.disciplineFolders.orderBy("sortOrder").toArray(), [], []);
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
   const [editing, setEditing] = useState<Activity | null>(null);
+  const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const enabled = withoutSleepCompanion(
@@ -44,6 +65,11 @@ export function TodayPage() {
   const dailyStreak = activityStreak(grouped, today);
   const activeToday = enabled.filter((discipline) => progressForDate(discipline, grouped, today, weekStartsOn).met).length;
   const dateLabel = `${weekdayLong(today)} · ${formatDate(today)}`;
+  const folderSections = useMemo(() => groupTodayByFolder(enabled, folders), [enabled, folders]);
+
+  const toggleFolder = (id: string) => {
+    setExpandedFolders((current) => ({ ...current, [id]: !current[id] }));
+  };
 
   return (
     <div className="space-y-5">
@@ -92,7 +118,7 @@ export function TodayPage() {
                       }}
                       title={`${formatShortDate(key)} · ${count} ${count === 1 ? "entry" : "entries"}`}
                     />
-                    <span className={cn("text-[9px]", isToday ? "text-white/70" : "text-white/30")}>
+                    <span className={cn("whitespace-nowrap text-[9px]", isToday ? "text-white/70" : "text-white/30")}>
                       {weekdayShort(key)}
                     </span>
                   </div>
@@ -121,21 +147,63 @@ export function TodayPage() {
       <QuickLog disciplines={enabled} />
 
       <section>
-        <SectionHeader title="Today's disciplines" description="Tap a card to open it and log. Any log can be set to an earlier day." className="mb-3" />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {enabled.map((discipline, index) => (
-            <div key={discipline.id} className="h-full animate-rise" style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
-              <DisciplineCard
-                discipline={discipline}
-                progress={progressForDate(discipline, grouped, today, weekStartsOn)}
-                quit={isQuitDiscipline(discipline) ? quitStats(discipline, grouped, today) : undefined}
-                dateLabel={formatShortDate(today)}
-                onOpen={() => navigate(disciplinePath(discipline.id))}
-                compact
-              />
-            </div>
-          ))}
-        </div>
+        <SectionHeader title="Today's disciplines" description="Open a folder to see its disciplines and log. Any log can be set to an earlier day." className="mb-3" />
+        {folderSections.length ? (
+          <div className="space-y-2.5">
+            {folderSections.map((section) => {
+              const open = Boolean(expandedFolders[section.id]);
+              const bodyId = `today-folder-${section.id}`;
+              const metCount = section.disciplines.filter(
+                (discipline) => progressForDate(discipline, grouped, today, weekStartsOn).met
+              ).length;
+              return (
+                <Card key={section.id} className="overflow-hidden p-0">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={bodyId}
+                    onClick={() => toggleFolder(section.id)}
+                    className="pressable flex w-full items-center gap-3 px-4 py-3.5 text-left"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.03] text-white/45">
+                      <Folder size={15} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-[14px] font-semibold leading-snug text-white/90">{section.name}</span>
+                      <span className="mt-0.5 block text-[10.5px] leading-snug text-white/35">
+                        {section.disciplines.length} {section.disciplines.length === 1 ? "discipline" : "disciplines"} · {metCount} met today
+                      </span>
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      className={cn("shrink-0 text-white/40 transition-transform duration-200 ease-[var(--ease-soft)]", open && "rotate-180")}
+                    />
+                  </button>
+                  {open ? (
+                    <div id={bodyId} className="grid gap-3 border-t border-white/[0.06] p-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {section.disciplines.map((discipline) => (
+                        <div key={discipline.id} className="h-full">
+                          <DisciplineCard
+                            discipline={discipline}
+                            progress={progressForDate(discipline, grouped, today, weekStartsOn)}
+                            quit={isQuitDiscipline(discipline) ? quitStats(discipline, grouped, today) : undefined}
+                            dateLabel={formatShortDate(today)}
+                            onOpen={() => navigate(disciplinePath(discipline.id))}
+                            compact
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <Card className="border-dashed px-4 py-6 text-center">
+            <p className="text-[12px] leading-5 text-white/40">No active disciplines yet. Turn one on in Disciplines to see it here.</p>
+          </Card>
+        )}
       </section>
 
       <Card className="p-4 sm:p-5">

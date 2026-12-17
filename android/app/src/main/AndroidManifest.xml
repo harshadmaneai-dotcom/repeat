@@ -23,12 +23,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- The timer notification opens the meditation page. -->
+            <!-- Session notifications open Kivo at the running session. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="kivo" android:host="meditation" />
+                <data android:scheme="kivo" />
             </intent-filter>
 
         </activity>

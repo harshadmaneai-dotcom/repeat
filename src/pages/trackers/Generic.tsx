@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Pause, Play, Plus, Square } from "lucide-react";
 import { db } from "../../lib/db";
 import { formatDate, formatSeconds, formatShortDate, formatTime, lastNDays, relativeDayLabel, todayKey } from "../../lib/date";
-import { successFeedback, tapFeedback } from "../../lib/alerts";
+import { requestAlertPermission, successFeedback, tapFeedback } from "../../lib/alerts";
 import { useLogWhen } from "../../lib/useLogWhen";
 import { useLogIntent } from "../../lib/logIntent";
 import { createActivity, pauseTimer, resumeTimer, saveTimerSession, startTimer, timerElapsedMs } from "../../lib/repo";
@@ -105,6 +105,7 @@ export function DisciplineTrackerPage() {
     tapFeedback();
     try {
       await startTimer(discipline.id);
+      void requestAlertPermission();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start the timer.");
     }

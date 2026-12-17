@@ -121,6 +121,13 @@ export interface ActiveTimer {
   alertedAt: string | null;
 }
 
+export interface ActiveSleep {
+  id: string;
+  /** When the user tapped Start bedtime. */
+  startedAt: string;
+  updatedAt: string;
+}
+
 export interface SettingRow {
   key: string;
   value: unknown;

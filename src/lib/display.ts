@@ -1,4 +1,4 @@
-import { formatTime } from "./date";
+import { formatMinutes, formatTime } from "./date";
 import { formatAmount, measureOf } from "./stats";
 import type { Activity, MealType } from "./types";
 
@@ -37,6 +37,10 @@ export function activityDetail(activity: Activity, bookTitle?: string): string {
   if (activity.tracking === "timer" || activity.tracking === "duration") {
     if (activity.durationSec != null) parts.push(formatAmount(activity.durationSec / 60, "min"));
     if (activity.endedAt) parts.push(`${formatTime(activity.occurredAt)} – ${formatTime(activity.endedAt)}`);
+  }
+  if (activity.tracking === "moment" && activity.endedAt && activity.durationSec != null) {
+    parts.push(formatMinutes(activity.durationSec / 60));
+    parts.push(`${formatTime(activity.occurredAt)} – ${formatTime(activity.endedAt)}`);
   }
   if (activity.bookId) {
     if (bookTitle) parts.push(bookTitle);
