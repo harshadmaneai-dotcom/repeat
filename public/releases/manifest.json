@@ -2,13 +2,13 @@
   "app": "repeat",
   "channel": "stable",
   "latest": {
-    "version": "1.0.18",
+    "version": "1.0.19",
     "releasedAt": "2026-12-17",
     "minVersion": "1.0.0",
     "notes": [
-      "Add discipline folders with their own progress views. Group existing or new disciplines without changing their logs, history, or streaks.",
+      "Add discipline folders with their own progress views. Group existing or new disciplines and move them between folders without changing logs, history, or streaks.",
       "Quick Log is now customizable. Choose which shortcuts appear in Settings and drag to reorder them.",
-      "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save reachable.",
+      "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save and Cancel reachable.",
       "Calendar day timelines now line up timestamps, markers, and entry text.",
       "Tracking type and unit selectors now show examples, suggested units, and a logging form preview.",
       "The icon picker now includes smoking, alcohol, coffee, tea, sugary drinks, snacks, and screen-time icons with search.",
@@ -17,16 +17,16 @@
   },
   "platforms": {
     "android": {
-      "version": "1.0.18",
+      "version": "1.0.19",
       "releasedAt": "2026-12-17",
-      "versionCode": 19,
-      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.18.apk",
-      "sha256": "02845b44e9d3370def887872f5279df839a0c8a8fc10b2095ccb268decd7ca5f",
-      "size": 4143296,
+      "versionCode": 20,
+      "url": "https://kivo-daily.vercel.app/downloads/kivo-1.0.19.apk",
+      "sha256": "ec7377c9870662272705528667cf223fb4fc15a70228c3426ea678f22971ac4e",
+      "size": 4148641,
       "notes": [
-        "Add discipline folders with their own progress views. Group existing or new disciplines without changing their logs, history, or streaks.",
+        "Add discipline folders with their own progress views. Group existing or new disciplines and move them between folders without changing logs, history, or streaks.",
         "Quick Log is now customizable. Choose which shortcuts appear in Settings and drag to reorder them.",
-        "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save reachable.",
+        "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save and Cancel reachable.",
         "Calendar day timelines now line up timestamps, markers, and entry text.",
         "Tracking type and unit selectors now show examples, suggested units, and a logging form preview.",
         "The icon picker now includes smoking, alcohol, coffee, tea, sugary drinks, snacks, and screen-time icons with search.",
@@ -34,15 +34,15 @@
       ]
     },
     "desktop": {
-      "version": "1.0.18",
+      "version": "1.0.19",
       "releasedAt": "2026-12-17",
-      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.18.exe",
-      "sha256": "bb3fc0e20be01cd953bee2d9309f7a863da4ba6904c4821dddd9ba0ca0134c4c",
-      "size": 88209147,
+      "url": "https://kivo-daily.vercel.app/downloads/Kivo-Setup-1.0.19.exe",
+      "sha256": "af980b2f77eed9d4ef6e167405c03bc1cee0e1f347d51b9bdf3544dcb2ada003",
+      "size": 88213436,
       "notes": [
-        "Add discipline folders with their own progress views. Group existing or new disciplines without changing their logs, history, or streaks.",
+        "Add discipline folders with their own progress views. Group existing or new disciplines and move them between folders without changing logs, history, or streaks.",
         "Quick Log is now customizable. Choose which shortcuts appear in Settings and drag to reorder them.",
-        "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save reachable.",
+        "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save and Cancel reachable.",
         "Calendar day timelines now line up timestamps, markers, and entry text.",
         "Tracking type and unit selectors now show examples, suggested units, and a logging form preview.",
         "The icon picker now includes smoking, alcohol, coffee, tea, sugary drinks, snacks, and screen-time icons with search.",
@@ -50,12 +50,12 @@
       ]
     },
     "web": {
-      "version": "1.0.18",
+      "version": "1.0.19",
       "releasedAt": "2026-12-17",
       "notes": [
-        "Add discipline folders with their own progress views. Group existing or new disciplines without changing their logs, history, or streaks.",
+        "Add discipline folders with their own progress views. Group existing or new disciplines and move them between folders without changing logs, history, or streaks.",
         "Quick Log is now customizable. Choose which shortcuts appear in Settings and drag to reorder them.",
-        "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save reachable.",
+        "Android forms now stay above the keyboard, scroll the focused field into view, and keep Save and Cancel reachable.",
         "Calendar day timelines now line up timestamps, markers, and entry text.",
         "Tracking type and unit selectors now show examples, suggested units, and a logging form preview.",
         "The icon picker now includes smoking, alcohol, coffee, tea, sugary drinks, snacks, and screen-time icons with search.",
