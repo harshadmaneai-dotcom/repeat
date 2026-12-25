@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 /**
- * Quick Log links use ?log=1 to open the page's real logging form.
- * It only scrolls and focuses; it never saves an entry by itself.
- * The query lives in the hash route, so read it from the router location.
+ * Quick Log links use ?log=1 to open the page at its logging form. The form is
+ * scrolled into view immediately, without focusing a field, so presets are visible
+ * and the keyboard stays closed until the user taps a field.
  */
 export function useLogIntent(ready: boolean, onOpen?: () => void) {
   const handled = useRef(false);
@@ -20,23 +20,17 @@ export function useLogIntent(ready: boolean, onOpen?: () => void) {
     handled.current = true;
     callback.current?.();
     let cancelled = false;
-    const focus = () => {
+    const revealForm = () => {
       if (cancelled) return;
       const form = document.querySelector<HTMLElement>("[data-log-form]");
-      if (!form) return;
-      form.scrollIntoView({ block: "center", behavior: "smooth" });
-      const field = form.querySelector<HTMLElement>(
-        "input:not([type='hidden']):not([disabled]), textarea:not([disabled]), select:not([disabled])"
-      );
-      const button = form.querySelector<HTMLElement>("button:not([disabled])");
-      (field ?? button ?? form).focus({ preventScroll: true });
+      form?.scrollIntoView({ block: "start" });
     };
-    const first = window.setTimeout(focus, 80);
-    const second = window.setTimeout(focus, 420);
+    const frame = window.requestAnimationFrame(revealForm);
+    const timer = window.setTimeout(revealForm, 90);
     return () => {
       cancelled = true;
-      window.clearTimeout(first);
-      window.clearTimeout(second);
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
   }, [ready, location.search]);
 }

@@ -49,7 +49,7 @@ export async function createActivity(input: NewActivity): Promise<Activity> {
     disciplineId: discipline.id,
     tracking: discipline.tracking,
     occurredAt: occurredIso,
-    localDate: isoToLocalDate(occurredIso),
+    localDate: input.localDate ?? isoToLocalDate(occurredIso),
     endedAt: endedIso,
     durationSec: input.durationSec ?? null,
     value: input.value ?? null,
@@ -94,11 +94,13 @@ export async function updateActivity(id: string, patch: ActivityPatch): Promise<
   };
   validateActivityInput(merged);
   const occurredIso = new Date(merged.occurredAt!).toISOString();
+  // A completed sleep session belongs to the local date the user woke up.
+  const sleepSession = existing.disciplineId === "sleep" && (merged.durationSec ?? 0) > 0 && merged.endedAt;
   const next: Activity = {
     ...existing,
     ...patch,
     occurredAt: occurredIso,
-    localDate: isoToLocalDate(occurredIso),
+    localDate: sleepSession ? isoToLocalDate(merged.endedAt!) : isoToLocalDate(occurredIso),
     updatedAt: nowIso()
   };
   await db.activities.put(next);
@@ -183,6 +185,8 @@ export interface DisciplineFormValues {
   amount: number;
   period: TargetPeriod;
   daysPerWeek: number | null;
+  /** Count entries as sessions instead of measuring their amount. */
+  countSessions?: boolean;
   mode?: DisciplineMode;
   /** Local date (YYYY-MM-DD) tracking began. Used by quit habits. */
   startedOn?: string | null;
@@ -347,12 +351,15 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
     return next;
   }
   const latest = existing.targetHistory[existing.targetHistory.length - 1];
+  // Existing callers do not pass countSessions, so keep the current choice.
+  const countSessions = values.countSessions ?? latest?.countSessions ?? false;
   const targetChanged =
     !latest ||
     latest.amount !== clean.amount ||
     latest.period !== clean.period ||
     latest.unit !== clean.unit ||
-    latest.daysPerWeek !== clean.daysPerWeek;
+    latest.daysPerWeek !== clean.daysPerWeek ||
+    Boolean(latest.countSessions) !== countSessions;
   const targetHistory = targetChanged
     ? [
         ...existing.targetHistory,
@@ -361,7 +368,8 @@ export async function updateDiscipline(id: string, values: DisciplineFormValues)
           amount: clean.amount,
           period: clean.period,
           unit: clean.unit,
-          daysPerWeek: clean.daysPerWeek
+          daysPerWeek: clean.daysPerWeek,
+          ...(countSessions ? { countSessions: true } : {})
         }
       ]
     : existing.targetHistory;
@@ -649,6 +657,8 @@ export async function finishSleepSession(wakeAt: string | Date = new Date()): Pr
   const activity = await createActivity({
     disciplineId: "sleep",
     occurredAt: session.startedAt,
+    // The session counts on the local date the user woke up, even across midnight.
+    localDate: isoToLocalDate(wake),
     endedAt: wake.toISOString(),
     durationSec,
     value: 1,

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Discipline } from "./types";
 import {
+  allQuickLogGroups,
   allQuickLogItems,
+  dailyTargetDisciplines,
   moveQuickLogItem,
   normalizeQuickLog,
+  quickLogGroupOf,
+  quickLogSettingsFor,
   reorderQuickLogItems,
-  visibleQuickLogDisciplines
+  visibleQuickLogDisciplines,
+  visibleQuickLogGroups
 } from "./quickLog";
 
 function discipline(id: string, overrides: Partial<Discipline> = {}): Discipline {
@@ -32,29 +37,62 @@ describe("quick log shortcuts", () => {
   const list = [
     discipline("water", { sortOrder: 10 }),
     discipline("wake", { sortOrder: 20 }),
-    discipline("meals", { sortOrder: 30 }),
+    discipline("meditation", { sortOrder: 30 }),
     discipline("reading", { sortOrder: 40 }),
-    discipline("hidden-habit", { sortOrder: 50 })
+    discipline("meals", { sortOrder: 50 }),
+    discipline("hidden-habit", { sortOrder: 60 })
   ];
 
-  it("uses the saved order, then new eligible disciplines, and omits wake and disabled items", () => {
+  it("keeps the old flat order as Daily Targets and omits wake and disabled items", () => {
     const prefs = normalizeQuickLog({ order: ["reading", "water", "missing"], hidden: ["hidden-habit"] });
+    expect(prefs).toEqual({ daily: ["reading", "water", "missing"], track: [], hidden: ["hidden-habit"] });
     const ordered = allQuickLogItems(list, prefs);
-    expect(ordered.map((item) => item.id)).toEqual(["reading", "water", "meals", "hidden-habit"]);
+    expect(ordered.map((item) => item.id)).toEqual(["reading", "water", "meditation", "meals", "hidden-habit"]);
     expect(ordered.some((item) => item.id === "wake")).toBe(false);
-    expect(allQuickLogItems([...list, discipline("new-one", { sortOrder: 60 })], prefs).at(-1)?.id).toBe("new-one");
-    expect(visibleQuickLogDisciplines(list, prefs).map((item) => item.id)).toEqual(["reading", "water", "meals"]);
+    expect(allQuickLogItems([...list, discipline("new-one", { sortOrder: 70 })], prefs).at(-1)?.id).toBe("new-one");
+    expect(visibleQuickLogDisciplines(list, prefs).map((item) => item.id)).toEqual([
+      "reading",
+      "water",
+      "meditation",
+      "meals"
+    ]);
+  });
+
+  it("splits groups, keeps each group's order, and hides only invisible shortcuts", () => {
+    const prefs = quickLogSettingsFor(
+      ["meditation", "reading", "water"],
+      ["meals", "water"],
+      ["reading"]
+    );
+    expect(prefs.track).toEqual(["meals", "water"]);
+    expect(prefs.daily).toEqual(["meditation", "reading"]);
+    const groups = allQuickLogGroups(list, prefs);
+    expect(groups.daily.map((item) => item.id)).toEqual(["meditation", "reading", "hidden-habit"]);
+    expect(groups.track.map((item) => item.id)).toEqual(["meals", "water"]);
+    const visible = visibleQuickLogGroups(list, prefs);
+    expect(visible.daily.map((item) => item.id)).toEqual(["meditation", "hidden-habit"]);
+    expect(visible.track.map((item) => item.id)).toEqual(["meals", "water"]);
+    expect(quickLogGroupOf(prefs, "water")).toBe("track");
+    expect(quickLogGroupOf(prefs, "meditation")).toBe("daily");
+  });
+
+  it("keeps Just Track disciplines out of daily goal totals", () => {
+    const prefs = quickLogSettingsFor(["meditation", "reading"], ["water", "meals"], []);
+    const targets = dailyTargetDisciplines(list, prefs);
+    expect(targets.map((item) => item.id)).not.toContain("water");
+    expect(targets.map((item) => item.id)).not.toContain("meals");
+    expect(targets.map((item) => item.id)).toContain("meditation");
   });
 
   it("retains preferences for disabled disciplines and ignores invalid data", () => {
     const prefs = normalizeQuickLog({ order: ["off", "off", 42], hidden: "bad" });
-    expect(prefs).toEqual({ order: ["off"], hidden: [] });
+    expect(prefs).toEqual({ daily: ["off"], track: [], hidden: [] });
     const next = visibleQuickLogDisciplines([discipline("off", { enabled: false })], prefs);
     expect(next).toEqual([]);
-    expect(prefs.order).toEqual(["off"]);
+    expect(prefs.daily).toEqual(["off"]);
   });
 
-  it("moves and reorders items without losing the list", () => {
+  it("moves and reorders items within a group without losing the list", () => {
     expect(moveQuickLogItem(["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);
     expect(moveQuickLogItem(["a", "b", "c"], "a", -1)).toEqual(["a", "b", "c"]);
     expect(reorderQuickLogItems(["a", "b", "c"], "c", "a")).toEqual(["c", "a", "b"]);

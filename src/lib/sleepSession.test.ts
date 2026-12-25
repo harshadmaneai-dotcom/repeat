@@ -33,7 +33,8 @@ describe("sleep tracking session", () => {
     expect(activity.occurredAt).toBe(bed.toISOString());
     expect(activity.endedAt).toBe(wake.toISOString());
     expect(activity.durationSec).toBe(7 * 3600 + 30 * 60);
-    expect(activity.localDate).toBe("2026-12-16");
+    // Counted on the local wake-up date, not the bedtime date.
+    expect(activity.localDate).toBe("2026-12-17");
     expect(await getActiveSleep()).toBeUndefined();
     expect(await db.activities.count()).toBe(1);
 
@@ -44,6 +45,16 @@ describe("sleep tracking session", () => {
     expect(stats.nights).toBe(1);
     expect(stats.avgMinutes).toBe(450);
     expect(stats.lastNight?.wake).toBe(wake.toISOString());
+  });
+
+  it("counts an after-midnight bedtime on the same Tuesday wake-up date", async () => {
+    const bed = new Date(2026, 11, 22, 0, 30, 0);
+    const wake = new Date(2026, 11, 22, 8, 0, 0);
+    await startSleepSession(bed);
+    const activity = await finishSleepSession(wake);
+    expect(activity.localDate).toBe("2026-12-22");
+    expect(activity.durationSec).toBe(7 * 3600 + 30 * 60);
+    expect(buildSleepNights([activity], [])[0]).toMatchObject({ date: "2026-12-22", minutes: 450 });
   });
 
   it("rejects a wake-up time before bedtime or in the future", async () => {

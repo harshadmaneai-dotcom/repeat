@@ -181,6 +181,7 @@ export function formatAmount(value: number, unit: string): string {
     const rest = rounded % 60;
     return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
   }
+  if (unit === "sessions") return `${formatNumber(value)} ${value === 1 ? "session" : "sessions"}`;
   if (unit === "pages") return `${formatNumber(Math.round(value))} ${Math.round(value) === 1 ? "page" : "pages"}`;
   if (unit === "meals") return `${formatNumber(value)} ${value === 1 ? "meal" : "meals"}`;
   return `${formatNumber(value, value % 1 === 0 ? 0 : 1)} ${unit}`;
@@ -189,7 +190,16 @@ export function formatAmount(value: number, unit: string): string {
 export function targetLabel(target: TargetRevision): string {
   // One-off moments (wake up, go to bed) read better as a sentence than "1 log / day".
   if (target.unit === "log") return target.period === "daily" ? "Once a day" : "Once a week";
+  if (target.countSessions) {
+    return `${formatAmount(target.amount, "sessions")} / ${target.period === "daily" ? "day" : "week"}`;
+  }
   return `${formatAmount(target.amount, target.unit)} / ${target.period === "daily" ? "day" : "week"}`;
+}
+
+/** Session targets count entries; amount targets sum the tracked measure. */
+function totalForTarget(items: Activity[], target: TargetRevision): number {
+  if (target.countSessions) return items.length;
+  return sumMeasure(items);
 }
 
 export function rangeDatesForPeriod(period: TargetPeriod, dateKey: string, weekStartsOn: 0 | 1): string[] {
@@ -221,7 +231,7 @@ export function progressForDate(
   let current = 0;
   for (const key of dates) {
     const items = grouped.get(key) ?? [];
-    current += sumMeasure(items.filter((item) => item.disciplineId === discipline.id));
+    current += totalForTarget(items.filter((item) => item.disciplineId === discipline.id), target);
   }
   const pct = target.amount > 0 ? Math.min(100, Math.round((current / target.amount) * 100)) : 0;
   return {
@@ -229,7 +239,7 @@ export function progressForDate(
     target: target.amount,
     pct,
     met: current >= target.amount,
-    unit: target.unit,
+    unit: target.countSessions ? "sessions" : target.unit,
     period: target.period,
     targetLabel: targetLabel(target)
   };
@@ -251,11 +261,11 @@ export function streakFor(
     let checked = 0;
     while (checked < 104) {
       const keys = weekKeys(cursor, weekStartsOn);
+      const weekTarget = targetForDate(discipline, keys[0]!);
       const weekTotal = keys.reduce((sum, key) => {
         const items = grouped.get(key) ?? [];
-        return sum + sumMeasure(items.filter((item) => item.disciplineId === discipline.id));
+        return sum + totalForTarget(items.filter((item) => item.disciplineId === discipline.id), weekTarget);
       }, 0);
-      const weekTarget = targetForDate(discipline, keys[0]!);
       if (weekTotal >= weekTarget.amount) count += 1;
       else if (checked > 0) break;
       checked += 1;
@@ -317,7 +327,7 @@ export function consistencyForRange(
       const weekTarget = targetForDate(discipline, weekStart);
       const total = keys.reduce((sum, key) => {
         const items = grouped.get(key) ?? [];
-        return sum + sumMeasure(items.filter((item) => item.disciplineId === discipline.id));
+        return sum + totalForTarget(items.filter((item) => item.disciplineId === discipline.id), weekTarget);
       }, 0);
       if (total >= weekTarget.amount) met += 1;
     }

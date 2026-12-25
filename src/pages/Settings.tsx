@@ -23,8 +23,13 @@ import { ErrorText, Field, Input, Select } from "../components/ui/field";
 import { CustomizeQuickLogSheet } from "../components/settings/CustomizeQuickLogSheet";
 import { cn } from "../lib/utils";
 
-type Draft = { amount: string; period: TargetPeriod };
+type Draft = { amount: string; period: TargetPeriod; countSessions: boolean };
 type ImportMode = "merge" | "replace";
+
+/** Timer and duration disciplines can target a number of sessions instead of minutes. */
+function supportsSessionTarget(discipline: Discipline): boolean {
+  return discipline.tracking === "timer" || discipline.tracking === "duration";
+}
 
 export function SettingsPage() {
   const disciplines = useLiveQuery(() => db.disciplines.orderBy("sortOrder").toArray(), [], []);
@@ -90,7 +95,7 @@ export function SettingsPage() {
     const saved = drafts[discipline.id];
     if (saved) return saved;
     const target = targetForDate(discipline, "9999-12-31");
-    return { amount: String(target.amount), period: target.period };
+    return { amount: String(target.amount), period: target.period, countSessions: Boolean(target.countSessions) };
   };
 
   const changeDraft = (discipline: Discipline, patch: Partial<Draft>) => {
@@ -112,7 +117,8 @@ export function SettingsPage() {
         unit: discipline.unit,
         amount: Number(draft.amount),
         period: draft.period,
-        daysPerWeek: target.daysPerWeek
+        daysPerWeek: target.daysPerWeek,
+        countSessions: supportsSessionTarget(discipline) ? draft.countSessions : false
       });
       setSavedId(discipline.id);
       setDrafts((current) => {
@@ -191,7 +197,11 @@ export function SettingsPage() {
                 <div className="min-w-0 flex-1 basis-[9rem]">
                   <p className="break-words text-[12.5px] font-medium leading-snug text-white/80">{discipline.name}</p>
                   <p className="text-[10px] leading-snug text-white/30">
-                    {discipline.tracking === "moment" ? "One per day" : `Target in ${discipline.unit}`}
+                    {discipline.tracking === "moment"
+                      ? "One per day"
+                      : draft.countSessions && supportsSessionTarget(discipline)
+                        ? "Target in sessions"
+                        : `Target in ${discipline.unit}`}
                   </p>
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
@@ -217,6 +227,25 @@ export function SettingsPage() {
                       <option value="weekly">per week</option>
                     </Select>
                   </div>
+                  {supportsSessionTarget(discipline) ? (
+                    <div className="min-w-0 flex-1 basis-[7.5rem]">
+                      <Select
+                        aria-label={`${discipline.name} target type`}
+                        className="w-full py-1.5 text-[12px]"
+                        value={draft.countSessions ? "sessions" : "quantity"}
+                        onChange={(event) => {
+                          const sessions = event.target.value === "sessions";
+                          changeDraft(discipline, {
+                            countSessions: sessions,
+                            amount: sessions && !draft.countSessions ? "1" : draft.amount
+                          });
+                        }}
+                      >
+                        <option value="quantity">Amount ({discipline.unit})</option>
+                        <option value="sessions">Sessions</option>
+                      </Select>
+                    </div>
+                  ) : null}
                   <Button size="sm" className="shrink-0" variant={savedId === discipline.id ? "secondary" : "outline"} onClick={() => void saveTarget(discipline)}>
                     {savedId === discipline.id ? "Saved" : "Save"}
                   </Button>
@@ -252,12 +281,12 @@ export function SettingsPage() {
       <Card className="p-4 sm:p-5">
         <SectionHeader
           title="Quick Log"
-          description="Choose which discipline shortcuts appear on Today and arrange their order. Each shortcut opens the existing logging form."
+          description="Choose which shortcuts appear in Daily Targets and Just Track, move them between groups, and arrange their order. Just Track entries stay out of daily goal totals."
           action={<Pill><ListFilter size={10} /> {quickLogVisible.length} shown</Pill>}
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
           <p className="min-w-0 flex-1 basis-[12rem] text-[11.5px] leading-5 text-white/40">
-            Hiding a shortcut only removes it from Quick Log. Your discipline, targets and logs stay unchanged.
+            Moving or hiding a shortcut only changes Quick Log. Your discipline, targets and logs stay unchanged.
           </p>
           <Button size="sm" variant="secondary" onClick={() => setQuickLogOpen(true)}>
             <ListFilter size={13} /> Customize Quick Log

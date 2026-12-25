@@ -7,7 +7,8 @@ import {
   measureTextareaCaretLine,
   revealFieldDelta,
   revealLineDelta,
-  useKeyboardViewport
+  useKeyboardViewport,
+  usesNativeAndroidKeyboard
 } from "../../lib/keyboard";
 import { MOTION, usePresence } from "../../lib/motion";
 
@@ -53,6 +54,7 @@ export function Sheet({
   const show = open && !closing;
   const { mounted, state, reduced } = usePresence(show, MOTION.sheetExit);
   const metrics = useKeyboardViewport(mounted);
+  const nativeAndroid = usesNativeAndroidKeyboard();
   const tokenRef = React.useRef<symbol>(Symbol("sheet"));
   const snapshotRef = React.useRef<SheetSnapshot>({ title, description, children, footer, className, wide });
 
@@ -138,7 +140,7 @@ export function Sheet({
   }, []);
 
   const scheduleReveal = React.useCallback(
-    (delays: number[] = [0, 80, 220, 360]) => {
+    (delays: number[] = [0, 140]) => {
       clearTimers();
       for (const delay of delays) {
         timersRef.current.push(window.setTimeout(revealFocused, delay));
@@ -168,18 +170,23 @@ export function Sheet({
     };
   }, [show, scheduleReveal, clearTimers]);
 
-  // Wait for the new viewport to lay out, then bring the active field or caret line back.
+  // When the keyboard opens or closes, bring the active field or caret line back once.
+  // Per-frame size changes are handled by the native layout, so the modal never chases them.
+  const revealKey = nativeAndroid ? `${metrics.keyboardOpen}|${metrics.inset}` : metrics.keyboardOpen;
   React.useEffect(() => {
     if (!show || !focusedRef.current) return;
-    scheduleReveal();
-  }, [metrics.height, metrics.top, metrics.inset, show, scheduleReveal]);
+    scheduleReveal([0, 160]);
+  }, [revealKey, show, scheduleReveal]);
 
   if (!mounted) return null;
 
   return createPortal(
     <div
-      className="sheet-viewport fixed inset-x-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
-      style={{ top: metrics.top, height: metrics.height, bottom: "auto" }}
+      className={cn(
+        "sheet-viewport fixed z-50 flex items-end justify-center sm:items-center sm:p-6",
+        nativeAndroid ? "inset-0" : "inset-x-0"
+      )}
+      style={nativeAndroid ? undefined : { top: metrics.top, height: metrics.height, bottom: "auto" }}
     >
       <button
         type="button"
@@ -234,13 +241,13 @@ export function Sheet({
           ref={bodyRef}
           className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
           onInputCapture={() => {
-            if (focusedRef.current) scheduleReveal([0, 40]);
+            if (focusedRef.current) scheduleReveal([0]);
           }}
           onKeyUpCapture={() => {
-            if (focusedRef.current) scheduleReveal([0, 40]);
+            if (focusedRef.current) scheduleReveal([0]);
           }}
           onClickCapture={() => {
-            if (focusedRef.current) scheduleReveal([0, 40]);
+            if (focusedRef.current) scheduleReveal([0]);
           }}
           onScrollCapture={(event) => {
             const target = event.target as HTMLElement;

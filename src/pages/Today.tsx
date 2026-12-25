@@ -1,15 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, ChevronDown, Flame, Folder } from "lucide-react";
 import { db } from "../lib/db";
 import { formatDate, formatShortDate, fromDateKey, lastNDays, todayKey, weekdayLong, weekdayShort } from "../lib/date";
 import { disciplinePath, withoutSleepCompanion } from "../lib/nav";
+import { dailyTargetDisciplines, isJustTrackDiscipline, normalizeQuickLog } from "../lib/quickLog";
+import { savedScroll } from "../lib/scrollMemory";
 import { generalStats, groupByDate, isQuitDiscipline, progressForDate, quitStats } from "../lib/stats";
 import { activityStreak } from "../lib/stats";
 import type { Activity, Discipline, DisciplineFolder } from "../lib/types";
 import { DisciplineCard } from "../components/tracker/DisciplineCard";
-import { QuickLog } from "../components/tracker/QuickLog";
+import { QuickLog, trackedSummary } from "../components/tracker/QuickLog";
+import { Notes } from "../components/tracker/Notes";
 import { DayTimeline } from "../components/tracker/DayTimeline";
 import { ActivityEditorSheet } from "../components/tracker/ActivityEditorSheet";
 import { PageHeader } from "../components/ui/misc";
@@ -49,6 +52,7 @@ export function TodayPage() {
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const quickLogSetting = useLiveQuery(() => db.settings.get("quickLog"), [], undefined);
   const [editing, setEditing] = useState<Activity | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
 
@@ -61,11 +65,30 @@ export function TodayPage() {
   const booksById = useMemo(() => new Map(books.map((item) => [item.id, item])), [books]);
   const todayActivities = grouped.get(today) ?? [];
   const last7 = lastNDays(7);
-  const general = generalStats(enabled, grouped, activities, last7[0]!, today, today, weekStartsOn);
+  const quickLogPrefs = normalizeQuickLog(quickLogSetting?.value);
+  const dailyTargets = dailyTargetDisciplines(enabled, quickLogPrefs);
+  const general = generalStats(dailyTargets, grouped, activities, last7[0]!, today, today, weekStartsOn);
   const dailyStreak = activityStreak(grouped, today);
-  const activeToday = enabled.filter((discipline) => progressForDate(discipline, grouped, today, weekStartsOn).met).length;
+  const activeToday = dailyTargets.filter((discipline) => progressForDate(discipline, grouped, today, weekStartsOn).met).length;
   const dateLabel = `${weekdayLong(today)} · ${formatDate(today)}`;
   const folderSections = useMemo(() => groupTodayByFolder(enabled, folders), [enabled, folders]);
+
+  // Return to the same Today position after opening a discipline from Quick Log.
+  useEffect(() => {
+    const saved = savedScroll("/");
+    if (!saved) return;
+    let cancelled = false;
+    const restore = () => {
+      if (!cancelled && window.scrollY < 2) window.scrollTo(0, saved);
+    };
+    const frame = window.requestAnimationFrame(restore);
+    const timer = window.setTimeout(restore, 180);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   const toggleFolder = (id: string) => {
     setExpandedFolders((current) => ({ ...current, [id]: !current[id] }));
@@ -131,7 +154,7 @@ export function TodayPage() {
         <div className="stat-grid relative z-10 mt-5 border-t border-white/[0.07] pt-4">
           <div>
             <p className="text-[10px] text-white/35">Targets met today</p>
-            <p className="mt-0.5 text-[16px] font-semibold text-white">{activeToday}<span className="text-[11px] font-normal text-white/35"> / {enabled.length}</span></p>
+            <p className="mt-0.5 text-[16px] font-semibold text-white">{activeToday}<span className="text-[11px] font-normal text-white/35"> / {dailyTargets.length}</span></p>
           </div>
           <div>
             <p className="text-[10px] text-white/35">7-day consistency</p>
@@ -146,6 +169,8 @@ export function TodayPage() {
 
       <QuickLog disciplines={enabled} />
 
+      <Notes />
+
       <section>
         <SectionHeader title="Today's disciplines" description="Open a folder to see its disciplines and log. Any log can be set to an earlier day." className="mb-3" />
         {folderSections.length ? (
@@ -154,7 +179,9 @@ export function TodayPage() {
               const open = Boolean(expandedFolders[section.id]);
               const bodyId = `today-folder-${section.id}`;
               const metCount = section.disciplines.filter(
-                (discipline) => progressForDate(discipline, grouped, today, weekStartsOn).met
+                (discipline) =>
+                  !isJustTrackDiscipline(quickLogPrefs, discipline.id) &&
+                  progressForDate(discipline, grouped, today, weekStartsOn).met
               ).length;
               return (
                 <Card key={section.id} className="overflow-hidden p-0">
@@ -171,7 +198,10 @@ export function TodayPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-[14px] font-semibold leading-snug text-white/90">{section.name}</span>
                       <span className="mt-0.5 block text-[10.5px] leading-snug text-white/35">
-                        {section.disciplines.length} {section.disciplines.length === 1 ? "discipline" : "disciplines"} · {metCount} met today
+                        {section.disciplines.length} {section.disciplines.length === 1 ? "discipline" : "disciplines"} ·{" "}
+                        {section.disciplines.every((discipline) => isJustTrackDiscipline(quickLogPrefs, discipline.id))
+                          ? "Just Track"
+                          : `${metCount} met today`}
                       </span>
                     </span>
                     <ChevronDown
@@ -181,18 +211,24 @@ export function TodayPage() {
                   </button>
                   {open ? (
                     <div id={bodyId} className="grid gap-3 border-t border-white/[0.06] p-3 sm:grid-cols-2 xl:grid-cols-3">
-                      {section.disciplines.map((discipline) => (
-                        <div key={discipline.id} className="h-full">
-                          <DisciplineCard
-                            discipline={discipline}
-                            progress={progressForDate(discipline, grouped, today, weekStartsOn)}
-                            quit={isQuitDiscipline(discipline) ? quitStats(discipline, grouped, today) : undefined}
-                            dateLabel={formatShortDate(today)}
-                            onOpen={() => navigate(disciplinePath(discipline.id))}
-                            compact
-                          />
-                        </div>
-                      ))}
+                      {section.disciplines.map((discipline) => {
+                        const justTrack = isJustTrackDiscipline(quickLogPrefs, discipline.id);
+                        const todayEntries = todayActivities.filter((entry) => entry.disciplineId === discipline.id);
+                        return (
+                          <div key={discipline.id} className="h-full">
+                            <DisciplineCard
+                              discipline={discipline}
+                              progress={progressForDate(discipline, grouped, today, weekStartsOn)}
+                              quit={isQuitDiscipline(discipline) ? quitStats(discipline, grouped, today) : undefined}
+                              justTrack={justTrack}
+                              justTrackSummary={justTrack ? trackedSummary(discipline, todayEntries) : undefined}
+                              dateLabel={formatShortDate(today)}
+                              onOpen={() => navigate(disciplinePath(discipline.id))}
+                              compact
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </Card>

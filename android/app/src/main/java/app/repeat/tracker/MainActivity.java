@@ -40,7 +40,7 @@ public class MainActivity extends BridgeActivity {
         edgeToEdgeKeyboardResize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM;
         if (contentView != null) {
             ViewCompat.setOnApplyWindowInsetsListener(contentView, (view, insets) -> {
-                applyKeyboardInsets(insets);
+                applyKeyboardInsets(insets, true);
                 return insets;
             });
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -49,8 +49,15 @@ public class MainActivity extends BridgeActivity {
                     new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
                         @Override
                         public WindowInsetsCompat onProgress(WindowInsetsCompat insets, List<WindowInsetsAnimationCompat> runningAnimations) {
-                            applyKeyboardInsets(insets);
+                            // Resize the native view smoothly, but do not wake the web layer every frame.
+                            applyKeyboardInsets(insets, false);
                             return insets;
+                        }
+
+                        @Override
+                        public void onEnd(WindowInsetsAnimationCompat animation) {
+                            // Tell the web layer once the keyboard has settled.
+                            KeyboardInsetPlugin.updateInset(appliedKeyboardPadding);
                         }
                     }
                 );
@@ -58,7 +65,7 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void applyKeyboardInsets(WindowInsetsCompat insets) {
+    private void applyKeyboardInsets(WindowInsetsCompat insets, boolean notifyWeb) {
         Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
         Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
         // The WebView already clears the navigation bar. Only the keyboard overlap beyond it
@@ -73,6 +80,6 @@ public class MainActivity extends BridgeActivity {
                 overlap
             );
         }
-        KeyboardInsetPlugin.updateInset(overlap);
+        if (notifyWeb) KeyboardInsetPlugin.updateInset(overlap);
     }
 }

@@ -85,6 +85,25 @@ describe("progress", () => {
     expect(progress.met).toBe(true);
   });
 
+  it("counts one session per entry when the target uses sessions", () => {
+    const meditation = discipline({
+      id: "meditation",
+      name: "Meditation",
+      tracking: "timer",
+      unit: "min",
+      targetHistory: [
+        { effectiveFrom: "1970-01-01", amount: 1, period: "daily", unit: "min", daysPerWeek: null, countSessions: true }
+      ]
+    });
+    const session = { ...activity("2026-01-05", 0, 9, "meditation"), tracking: "timer" as const, durationSec: 600 };
+    const grouped = groupByDate([session]);
+    const progress = progressForDate(meditation, grouped, "2026-01-05", 1);
+    expect(progress.current).toBe(1);
+    expect(progress.met).toBe(true);
+    expect(progress.unit).toBe("sessions");
+    expect(progress.targetLabel).toBe("1 session / day");
+  });
+
   it("sums weekly targets across the week", () => {
     const exercise = discipline({
       id: "exercise",

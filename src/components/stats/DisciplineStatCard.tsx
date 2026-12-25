@@ -35,7 +35,8 @@ export function DisciplineStatCard({
   today,
   days,
   weekStartsOn,
-  booksCompleted
+  booksCompleted,
+  justTrack = false
 }: {
   discipline: Discipline;
   activities: Activity[];
@@ -45,8 +46,11 @@ export function DisciplineStatCard({
   days: number;
   weekStartsOn: 0 | 1;
   booksCompleted: number;
+  /** Just Track cards show records only, never a missed target. */
+  justTrack?: boolean;
 }) {
   const own = activities.filter((activity) => activity.disciplineId === discipline.id && activity.localDate >= from);
+  const todayOwn = activities.filter((activity) => activity.disciplineId === discipline.id && activity.localDate === today);
   const consistency = consistencyForRange(discipline, grouped, from, today, weekStartsOn, today);
   const streak = streakFor(discipline, grouped, today, weekStartsOn);
   const todayProgress = progressForDate(discipline, grouped, today, weekStartsOn, today);
@@ -104,21 +108,31 @@ export function DisciplineStatCard({
           </span>
           <div className="min-w-0 flex-1">
             <p className="break-words text-[13px] font-medium leading-snug text-white/85">{discipline.name}</p>
-            <p className="break-words text-[10px] leading-snug text-white/30">{todayProgress.targetLabel}</p>
+            <p className="break-words text-[10px] leading-snug text-white/30">{justTrack ? "Just Track" : todayProgress.targetLabel}</p>
           </div>
         </div>
-        <Pill tone={consistency.pct >= 70 ? "success" : consistency.pct >= 40 ? "warning" : "neutral"}>{consistency.pct}%</Pill>
+        {justTrack ? (
+          <Pill tone="neutral">{own.length} {own.length === 1 ? "entry" : "entries"}</Pill>
+        ) : (
+          <Pill tone={consistency.pct >= 70 ? "success" : consistency.pct >= 40 ? "warning" : "neutral"}>{consistency.pct}%</Pill>
+        )}
       </div>
 
-      <div className="mt-3">
-        <Progress value={consistency.pct} color={discipline.color} height={4} />
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] leading-snug text-white/30">
-          <span>{consistency.met} of {consistency.total} {quitting ? "finished days clean" : "targets met"}</span>
-          <span className={cn("flex items-center gap-1", streak.count > 0 && "text-white/50")}>
-            <Flame size={10} /> {streak.count} {streak.unit === "week" ? "wk" : "d"}
-          </span>
+      {justTrack ? (
+        <p className="mt-3 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2 text-[10.5px] leading-snug text-white/35">
+          Recorded for your reference. No target and no missed days.
+        </p>
+      ) : (
+        <div className="mt-3">
+          <Progress value={consistency.pct} color={discipline.color} height={4} />
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] leading-snug text-white/30">
+            <span>{consistency.met} of {consistency.total} {quitting ? "finished days clean" : "targets met"}</span>
+            <span className={cn("flex items-center gap-1", streak.count > 0 && "text-white/50")}>
+              <Flame size={10} /> {streak.count} {streak.unit === "week" ? "wk" : "d"}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="metric-grid mt-3 border-t border-white/[0.06] pt-3">
         {metrics.map((metric) => (
@@ -131,11 +145,13 @@ export function DisciplineStatCard({
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 break-words text-[10px] leading-snug text-white/25">
-          {quit
-            ? quit.todayStatus === "logged"
-              ? "Logged today"
-              : "Today · In progress"
-            : `${formatAmount(todayProgress.current, todayProgress.unit)} today`}
+          {justTrack
+            ? `${todayOwn.length} ${todayOwn.length === 1 ? "entry" : "entries"} today`
+            : quit
+              ? quit.todayStatus === "logged"
+                ? "Logged today"
+                : "Today · In progress"
+              : `${formatAmount(todayProgress.current, todayProgress.unit)} today`}
         </span>
         <Link to={disciplinePath(discipline.id)} className="inline-flex items-center gap-1 text-[10.5px] text-white/40 transition-colors hover:text-white">
           Open <ArrowUpRight size={11} />

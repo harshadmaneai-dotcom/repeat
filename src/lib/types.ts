@@ -12,6 +12,8 @@ export interface TargetRevision {
   period: TargetPeriod;
   unit: string;
   daysPerWeek: number | null;
+  /** When true, each saved entry counts as one session instead of its measured amount. */
+  countSessions?: boolean;
   /** Stored on the revision so the mode travels with targetHistory during sync. */
   mode?: DisciplineMode;
 }
@@ -141,8 +143,13 @@ export interface Tombstone {
   deletedAt: string;
 }
 
+export type QuickLogGroup = "daily" | "track";
+
 export interface QuickLogSettings {
-  order: string[];
+  /** Ordered shortcuts in Daily Targets. */
+  daily: string[];
+  /** Ordered shortcuts in Just Track. */
+  track: string[];
   hidden: string[];
 }
 
@@ -155,6 +162,8 @@ export interface AppSettings {
 
 export interface NewActivity {
   disciplineId: string;
+  /** Optional local date override, used by sleep sessions that count on the wake-up date. */
+  localDate?: string;
   occurredAt?: string | Date;
   endedAt?: string | Date | null;
   durationSec?: number | null;

@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Moon, Sunrise } from "lucide-react";
 import { db } from "../lib/db";
 import { formatMinutes, formatSeconds, formatShortDate, formatTime, relativeDayLabel, toDateKey, todayKey } from "../lib/date";
-import { cancelSleepSession, createActivity, finishSleepSession, startSleepSession } from "../lib/repo";
+import { cancelSleepSession, finishSleepSession, startSleepSession } from "../lib/repo";
 import { requestAlertPermission, successFeedback, tapFeedback } from "../lib/alerts";
 import { useLogWhen } from "../lib/useLogWhen";
 import { useLogIntent } from "../lib/logIntent";
@@ -32,7 +32,6 @@ export function SleepPage() {
   const active = useLiveQuery(() => db.activeSleep.get("active"), [], undefined);
   const bedWhen = useLogWhen();
   const wakeWhen = useLogWhen();
-  const wakeTrackWhen = useLogWhen();
   const [now, setNow] = useState(Date.now());
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,39 +68,14 @@ export function SleepPage() {
     return map;
   }, [sleepDiscipline, wakeDiscipline]);
 
-  const log = async (discipline: Discipline | undefined, at: string, label: string, reset: () => void) => {
-    if (!discipline || busy) {
-      if (!discipline) setError("Enable the Sleep or Wake up discipline first.");
-      return;
-    }
-    setBusy(true);
-    tapFeedback();
-    try {
-      const activity = await createActivity({
-        disciplineId: discipline.id,
-        occurredAt: at,
-        value: 1,
-        unit: discipline.unit,
-        source: "manual"
-      });
-      reset();
-      setError(null);
-      successFeedback();
-      toast(`${label} · ${formatShortDate(activity.localDate)} ${formatTime(activity.occurredAt)}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save that moment.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const startBedtime = async () => {
     if (busy) return;
     setBusy(true);
     tapFeedback();
     try {
-      const session = await startSleepSession(new Date());
+      const session = await startSleepSession(new Date(bedWhen.at()));
       void requestAlertPermission();
+      wakeWhen.reset();
       setError(null);
       toast(`Bedtime started · ${formatTime(session.startedAt)}`);
     } catch (err) {
@@ -111,12 +85,18 @@ export function SleepPage() {
     }
   };
 
-  const endSleep = async (wakeAt: Date | string, reset: () => void) => {
+  const saveWakeUp = async () => {
     if (busy) return;
+    if (!active) {
+      setError("Start bedtime first. Saving wake-up time finishes that session.");
+      return;
+    }
     setBusy(true);
+    tapFeedback();
     try {
-      const activity = await finishSleepSession(wakeAt);
-      reset();
+      const activity = await finishSleepSession(new Date(wakeWhen.at()));
+      bedWhen.reset();
+      wakeWhen.reset();
       setError(null);
       successFeedback();
       toast(`Sleep saved · ${formatMinutes((activity.durationSec ?? 0) / 60)}`);
@@ -137,6 +117,7 @@ export function SleepPage() {
     try {
       await cancelSleepSession();
       setConfirmCancel(false);
+      bedWhen.reset();
       toast("Sleep tracking canceled");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not cancel sleep tracking.");
@@ -155,7 +136,7 @@ export function SleepPage() {
       <PageHeader
         eyebrow="Discipline"
         title="Sleep"
-        description="Track your night live, or log a bedtime and wake-up you remember. Duration comes from those two moments."
+        description="Set your bedtime, then save your wake-up time. Duration comes from those two real moments."
         action={
           <Pill tone={last ? "success" : "neutral"}>
             {last ? <><Check size={10} /> {formatMinutes(last.minutes)}</> : "No nights yet"}
@@ -207,72 +188,76 @@ export function SleepPage() {
         </div>
       </GlowCard>
 
-      <Card className={cn("p-4 sm:p-5", active && "border-[#8b8cf7]/30 bg-[#8b8cf7]/[0.06]")}>
+      <Card className={cn("p-4 sm:p-5", active && "border-[#8b8cf7]/30 bg-[#8b8cf7]/[0.06]")} data-log-form>
         <SectionHeader
-          title={active ? "Sleep tracking active" : "Track tonight's sleep"}
+          title={active ? "Sleep tracking active" : "Bedtime and wake-up"}
           description={
             active
-              ? "Kivo keeps a live notification with the time elapsed until you stop."
-              : "Start bedtime when you go to sleep, then tap I'm awake when you wake up."
+              ? "Kivo shows the running sleep duration in your notification panel. Save your wake-up time below to finish."
+              : "Set the time you went to bed and start bedtime. Then save the time you woke up."
           }
           action={active ? <Pill tone="success"><Moon size={10} /> Live</Pill> : null}
         />
+
         {active ? (
-          <div className="mt-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="min-w-0 flex-1 basis-[11rem]">
-                <p className="text-[11px] text-white/45">Elapsed</p>
-                <p
-                  className="mt-1 break-words text-[34px] font-semibold leading-tight tracking-[-0.03em] tabular-nums text-white"
-                  aria-label="Elapsed sleep time"
-                >
-                  {formatSeconds(activeElapsedSec)}
-                </p>
-                <p className="mt-1.5 text-[11.5px] leading-5 text-white/40">
-                  Bedtime {formatTime(active.startedAt)} · {formatShortDate(toDateKey(new Date(active.startedAt)))}
-                </p>
-              </div>
-              <Button onClick={() => void endSleep(new Date(), () => undefined)} disabled={busy}>
-                <Sunrise size={14} /> I'm awake
-              </Button>
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-              <p className="text-[12px] font-medium text-white/75">Forgot to stop tracking?</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-white/35">
-                Enter your actual wake-up time. Kivo saves bedtime, wake-up time and total duration as one sleep entry.
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-white/[0.07] bg-black/15 p-3.5">
+            <div className="min-w-0 flex-1 basis-[11rem]">
+              <p className="text-[11px] text-white/45">Elapsed sleep</p>
+              <p
+                className="mt-1 break-words text-[32px] font-semibold leading-tight tracking-[-0.03em] tabular-nums text-white"
+                aria-label="Elapsed sleep time"
+              >
+                {formatSeconds(activeElapsedSec)}
               </p>
-              <div className="mt-3">
-                <WhenField value={wakeTrackWhen.value} onChange={wakeTrackWhen.setValue} label="Woke up at" />
-              </div>
-              <div className="mt-3 flex flex-wrap justify-end gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void endSleep(wakeTrackWhen.at(), wakeTrackWhen.reset)}
-                >
-                  <Sunrise size={13} /> Save wake-up time
-                </Button>
-              </div>
+              <p className="mt-1.5 text-[11.5px] leading-5 text-white/40">
+                Bedtime {formatTime(active.startedAt)} · {formatShortDate(toDateKey(new Date(active.startedAt)))}
+              </p>
             </div>
-
-            <div className="mt-3 flex justify-end">
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => void cancelBedtime()}>
-                {confirmCancel ? "Confirm cancel" : "Cancel tracking"}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 basis-[13rem] text-[11.5px] leading-5 text-white/40">
-              Start bedtime when you go to sleep. Kivo keeps the time in your notification panel, even when the app is in the background.
-            </p>
-            <Button onClick={() => void startBedtime()} disabled={busy}>
-              <Moon size={14} /> Start bedtime
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void cancelBedtime()}>
+              {confirmCancel ? "Confirm cancel" : "Cancel tracking"}
             </Button>
           </div>
-        )}
+        ) : null}
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+            <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
+              <Moon size={13} className="text-[#8b8cf7]/80" /> Bedtime
+            </p>
+            <WhenField
+              value={bedWhen.value}
+              onChange={bedWhen.setValue}
+              label="Went to bed"
+              hint="Set the actual time you went to sleep. Past nights work too."
+            />
+            <div className="mt-3 flex justify-end">
+              <Button size="sm" disabled={busy || Boolean(active)} onClick={() => void startBedtime()}>
+                <Moon size={13} /> {active ? "Bedtime started" : "Start bedtime"}
+              </Button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.06] bg-black/10 p-3">
+            <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
+              <Sunrise size={13} className="text-[#f2b544]/80" /> Wake-up
+            </p>
+            <WhenField
+              value={wakeWhen.value}
+              onChange={wakeWhen.setValue}
+              label="Woke up at"
+              hint={active ? "The moment you got up. Saving finishes the session." : "Start bedtime first, then save your wake-up time."}
+            />
+            <div className="mt-3 flex justify-end">
+              <Button size="sm" variant="secondary" disabled={busy || !active} onClick={() => void saveWakeUp()}>
+                <Sunrise size={13} /> Save wake-up
+              </Button>
+            </div>
+          </div>
+        </div>
+        <p className="mt-3 text-[10.5px] leading-4 text-white/30">
+          A saved session counts on the local date you woke up. Sleep from 10:00 PM to 7:00 AM counts as 9 hours on the next day.
+        </p>
+        <ErrorText>{error}</ErrorText>
       </Card>
 
       <div className="stat-grid-4">
@@ -282,45 +267,10 @@ export function SleepPage() {
         <StatTile label="Longest" value={stats.longestMinutes != null ? formatMinutes(stats.longestMinutes) : "—"} />
       </div>
 
-      <Card className="p-4 sm:p-5" data-log-form>
-        <SectionHeader
-          title="Log a night"
-          description="Save bedtime and wake up here. The duration is the gap between the two."
-        />
-
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
-          <div className="rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-            <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
-              <Moon size={13} className="text-[#8b8cf7]/80" /> Went to bed
-            </p>
-            <WhenField value={bedWhen.value} onChange={bedWhen.setValue} label="Bedtime" hint="Last night counts too." />
-            <div className="mt-3 flex justify-end">
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void log(sleepDiscipline, bedWhen.at(), "Bedtime saved", bedWhen.reset)}>
-                Save bedtime
-              </Button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/[0.06] bg-black/10 p-3">
-            <p className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-white/75">
-              <Sunrise size={13} className="text-[#f2b544]/80" /> Woke up
-            </p>
-            <WhenField value={wakeWhen.value} onChange={wakeWhen.setValue} label="Wake time" hint="The moment you got up." />
-            <div className="mt-3 flex justify-end">
-              <Button size="sm" disabled={busy} onClick={() => void log(wakeDiscipline, wakeWhen.at(), "Wake-up saved", wakeWhen.reset)}>
-                Save wake-up
-              </Button>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      <ErrorText>{error}</ErrorText>
-
       <Card className="p-4 sm:p-5">
         <SectionHeader
           title="Recent nights"
-          description="Tap any entry to fix its time."
+          description="Tap any entry to fix its time. Each night is counted on the day you woke up."
           action={<Pill>{nights.length} paired</Pill>}
         />
         <div className="mt-3 space-y-1">
@@ -344,7 +294,7 @@ export function SleepPage() {
         </div>
 
         <div className="mt-5 border-t border-white/[0.06] pt-4">
-          <SectionHeader title="Today's entries" description="Both moments live in the same timeline as everything else." />
+          <SectionHeader title="Today's entries" description="Logs from today, including sleep that finished this morning." />
           <div className="mt-2">
             <DayTimeline
               activities={grouped.get(todayKey()) ?? []}

@@ -176,18 +176,6 @@ export function WaterPage() {
             description="Tap a cup to log it — or set the time you actually drank it."
             action={<Pill>{presets.length} cups</Pill>}
           />
-          <div className="mt-3">
-            <WhenField
-              value={when.value}
-              onChange={when.setValue}
-              label="Drank at"
-              hint={
-                selected === todayKey()
-                  ? undefined
-                  : `Adding to ${relativeDayLabel(selected)}. Pick the time you drank it.`
-              }
-            />
-          </div>
           {!presets.length ? (
             <div className="mt-3 rounded-2xl border border-dashed border-white/[0.09] px-4 py-4 text-center">
               <p className="text-[12px] leading-5 text-white/40">No cup sizes yet. Add your usual cups to log water in one tap.</p>
@@ -196,7 +184,7 @@ export function WaterPage() {
               </Button>
             </div>
           ) : null}
-          <div className="fluid-grid">
+          <div className="mt-3 fluid-grid">
             {presets.map((preset) => (
               <button
                 key={preset.id}
@@ -209,6 +197,19 @@ export function WaterPage() {
                 <span className="max-w-full break-words text-center text-[9.5px] leading-snug text-white/35">{preset.label}</span>
               </button>
             ))}
+          </div>
+
+          <div className="mt-3">
+            <WhenField
+              value={when.value}
+              onChange={when.setValue}
+              label="Drank at"
+              hint={
+                selected === todayKey()
+                  ? undefined
+                  : `Adding to ${relativeDayLabel(selected)}. Pick the time you drank it.`
+              }
+            />
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">

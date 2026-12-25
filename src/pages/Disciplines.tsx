@@ -16,6 +16,7 @@ import {
 import { disciplineMode, groupByDate, isQuitDiscipline, quitStartKey, targetForDate, targetLabel } from "../lib/stats";
 import { formatDate, lastNDays, todayKey } from "../lib/date";
 import { withoutSleepCompanion } from "../lib/nav";
+import { isJustTrackDiscipline, normalizeQuickLog } from "../lib/quickLog";
 import type { Discipline, DisciplineFolder, DisciplineMode, TargetPeriod, TrackingType } from "../lib/types";
 import { PageHeader, Pill, SegmentedControl } from "../components/ui/misc";
 import { Card, SectionHeader } from "../components/ui/card";
@@ -166,6 +167,8 @@ export function DisciplinesPage() {
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const quickLogSetting = useLiveQuery(() => db.settings.get("quickLog"), [], undefined);
+  const quickLogPrefs = normalizeQuickLog(quickLogSetting?.value);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -522,6 +525,7 @@ export function DisciplinesPage() {
                 days={30}
                 weekStartsOn={weekStartsOn}
                 booksCompleted={booksCompleted}
+                justTrack={isJustTrackDiscipline(quickLogPrefs, discipline.id)}
               />
             ))}
           </div>

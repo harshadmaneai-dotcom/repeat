@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import { isoToLocalDate } from "./date";
 import type {
   ActiveSleep,
   ActiveTimer,
@@ -177,6 +178,28 @@ export class RepeatDatabase extends Dexie {
       settings: "key",
       tombstones: "id, table, deletedAt"
     });
+    // Completed sleep sessions count on the wake-up date. Repair older tracked rows once.
+    this.version(6)
+      .stores({
+        disciplines: "id, enabled, sortOrder, kind, archivedAt, folderId",
+        disciplineFolders: "id, sortOrder",
+        activities: "id, disciplineId, localDate, occurredAt, bookId, [disciplineId+localDate], [localDate+occurredAt]",
+        waterPresets: "id, sortOrder",
+        books: "id, status, updatedAt",
+        chapters: "id, bookId",
+        activeTimers: "id",
+        activeSleep: "id",
+        settings: "key",
+        tombstones: "id, table, deletedAt"
+      })
+      .upgrade(async (transaction) => {
+        const table = transaction.table("activities");
+        const rows = await table.filter((row) => row.disciplineId === "sleep" && Boolean(row.endedAt) && Number(row.durationSec) > 0).toArray();
+        for (const row of rows) {
+          const nextDate = isoToLocalDate(row.endedAt);
+          if (row.localDate !== nextDate) await table.update(row.id, { localDate: nextDate });
+        }
+      });
     this.on("populate", () => seedDatabase(this));
   }
 }
@@ -193,5 +216,5 @@ export async function recordTombstone(table: string, rowId: string, deletedAt = 
   await db.tombstones.put({ id: `${table}:${rowId}`, table, rowId, deletedAt });
 }
 
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 export const SCHEMA_VERSION = 2;

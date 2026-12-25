@@ -68,6 +68,7 @@
   input, textarea, select { font: inherit; }
   ::selection { background: rgba(122, 47, 242, 0.3); }
   :focus-visible { outline: none; }
+  [data-log-form] { scroll-margin-top: 4.75rem; }
 }
 
 .app-bg {
@@ -290,6 +291,12 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
 .sheet-dialog[data-keyboard="true"] .sheet-header { max-height: 26%; padding-top: 0.75rem; padding-bottom: 0.65rem; }
 .sheet-dialog[data-keyboard="true"] .sheet-description { display: none; }
 .sheet-dialog[data-keyboard="true"] .sheet-body { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+[data-text-scale="large"] .sheet-header,
+[data-text-scale="xlarge"] .sheet-header,
+[data-text-scale="large"] .sheet-dialog[data-keyboard="true"] .sheet-header,
+[data-text-scale="xlarge"] .sheet-dialog[data-keyboard="true"] .sheet-header { max-height: 24%; }
+[data-text-scale="large"] .sheet-footer,
+[data-text-scale="xlarge"] .sheet-footer { max-height: 34%; }
 
 /* Sheets and menus transition transform and opacity only. Height changes from the
    keyboard are applied directly, so opening or closing the keyboard never replays motion. */
@@ -299,6 +306,7 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="datetime-loca
   opacity: 1;
   transform: none;
   transition: opacity var(--motion-slow) var(--ease-motion), transform var(--motion-slow) var(--ease-motion);
+  contain: layout paint;
 }
 .sheet-dialog[data-state="closed"] { opacity: 0; transform: translateY(14px) scale(0.995); pointer-events: none; }
 

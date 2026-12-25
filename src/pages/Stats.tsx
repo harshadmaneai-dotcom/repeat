@@ -4,6 +4,7 @@ import { addDays } from "date-fns";
 import { db } from "../lib/db";
 import { formatMinutes, fromDateKey, lastNDays, toDateKey, todayKey } from "../lib/date";
 import { withoutSleepCompanion } from "../lib/nav";
+import { dailyTargetDisciplines, isJustTrackDiscipline, normalizeQuickLog } from "../lib/quickLog";
 import {
   dailySeries,
   generalStats,
@@ -28,6 +29,7 @@ export function StatsPage() {
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const quickLogSetting = useLiveQuery(() => db.settings.get("quickLog"), [], undefined);
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const days = Number(range);
@@ -37,7 +39,9 @@ export function StatsPage() {
   const enabled = withoutSleepCompanion(
     disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt)
   );
-  const general = generalStats(enabled, grouped, activities, from, today, today, weekStartsOn);
+  const quickLogPrefs = normalizeQuickLog(quickLogSetting?.value);
+  const dailyTargets = dailyTargetDisciplines(enabled, quickLogPrefs);
+  const general = generalStats(dailyTargets, grouped, activities, from, today, today, weekStartsOn);
   const selected = filter === "all" ? null : enabled.find((discipline) => discipline.id === filter) ?? null;
   const heatmapData = useMemo(() => {
     if (selected && isQuitDiscipline(selected)) {
@@ -143,6 +147,7 @@ export function StatsPage() {
               days={days}
               weekStartsOn={weekStartsOn}
               booksCompleted={booksCompleted}
+              justTrack={isJustTrackDiscipline(quickLogPrefs, discipline.id)}
             />
           ))}
         </div>

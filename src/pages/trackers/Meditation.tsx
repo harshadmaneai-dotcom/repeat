@@ -365,7 +365,7 @@ export function MeditationPage() {
         eyebrow="Discipline"
         title="Meditation"
         description={meditation.description}
-        action={<Pill>{formatAmount(progress.target, "min")} / day</Pill>}
+        action={<Pill>{formatAmount(progress.target, progress.unit)} / {progress.period === "weekly" ? "week" : "day"}</Pill>}
       />
 
       <GlowCard color={meditation.color} className="p-5 sm:p-6" data-log-form>
@@ -375,9 +375,29 @@ export function MeditationPage() {
             <div className="flex flex-col items-center gap-5">
               <div className="text-center">
                 <p className="text-[11px] uppercase tracking-[0.16em] text-white/35">Session length</p>
-                <p className="mt-1 text-[11.5px] text-white/40">Set minutes and seconds, then start.</p>
+                <p className="mt-1 text-[11.5px] text-white/40">Pick a preset, or tap the fields for a custom length.</p>
               </div>
 
+              <div className="flex max-w-full flex-wrap justify-center gap-1.5">
+                {SESSION_LENGTHS.map((minutes) => (
+                  <button
+                    key={minutes}
+                    type="button"
+                    aria-pressed={presetActive && Number(chosen.minutes) === minutes}
+                    onClick={() => choosePreset(minutes)}
+                    className={cn(
+                      "rounded-xl border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
+                      presetActive && Number(chosen.minutes) === minutes
+                        ? "border-[#a78bfa]/50 bg-[#a78bfa]/15 text-white"
+                        : "border-white/[0.08] bg-white/[0.03] text-white/50 hover:text-white"
+                    )}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-[10.5px] text-white/30">Custom duration</p>
               <div className="flex max-w-full flex-wrap items-end justify-center gap-2">
                 <label className="flex min-w-0 flex-col items-center">
                   <input
@@ -409,27 +429,8 @@ export function MeditationPage() {
               <p className="text-[12px] text-white/45">
                 Total <span className="font-medium text-white/80">{formatCountdown(Math.min(180 * 60, chosenSeconds) * 1000)}</span>
                 {" · "}
-                target {formatAmount(progress.target, "min")} today
+                target {formatAmount(progress.target, progress.unit)} {progress.period === "weekly" ? "this week" : "today"}
               </p>
-
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {SESSION_LENGTHS.map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    aria-pressed={presetActive && Number(chosen.minutes) === minutes}
-                    onClick={() => choosePreset(minutes)}
-                    className={cn(
-                      "rounded-xl border px-3 py-1.5 text-[11.5px] font-medium transition-colors",
-                      presetActive && Number(chosen.minutes) === minutes
-                        ? "border-[#a78bfa]/50 bg-[#a78bfa]/15 text-white"
-                        : "border-white/[0.08] bg-white/[0.03] text-white/50 hover:text-white"
-                    )}
-                  >
-                    {minutes} min
-                  </button>
-                ))}
-              </div>
 
               <Button size="md" onClick={() => void start()} className="px-6">
                 <Play size={15} /> Start session
@@ -518,7 +519,7 @@ export function MeditationPage() {
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.06] pt-4 sm:justify-between">
             <div className="flex max-w-full flex-wrap items-center gap-2">
               <Pill tone={progress.met ? "success" : "neutral"}>
-                {progress.met ? <><Check size={10} /> Today's target met</> : `${formatAmount(progress.current, "min")} today`}
+                {progress.met ? <><Check size={10} /> Today's target met</> : `${formatAmount(progress.current, progress.unit)} today`}
               </Pill>
               <Pill tone="neutral">{streak.count} {streak.unit === "week" ? "wk" : "day"} streak</Pill>
             </div>
@@ -549,7 +550,7 @@ export function MeditationPage() {
           <div className="mt-3">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 text-[10.5px] leading-snug text-white/35">
               <span>Today</span>
-              <span>{formatAmount(progress.current, "min")} / {formatAmount(progress.target, "min")}</span>
+              <span>{formatAmount(progress.current, progress.unit)} / {formatAmount(progress.target, progress.unit)}</span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${progress.pct}%`, backgroundColor: meditation.color }} />

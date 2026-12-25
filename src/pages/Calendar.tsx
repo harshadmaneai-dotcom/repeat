@@ -22,6 +22,7 @@ import {
   weekRangeLabel
 } from "../lib/date";
 import { groupByDate, isQuitDiscipline, progressForDate, quitActionLabel, quitDayStatus, quitHabitName, quitRunLabel, quitStats } from "../lib/stats";
+import { dailyTargetDisciplines, normalizeQuickLog } from "../lib/quickLog";
 import { activityTitle } from "../lib/display";
 import { createActivity } from "../lib/repo";
 import type { Activity, Discipline } from "../lib/types";
@@ -48,6 +49,7 @@ export function CalendarPage() {
   const activities = useLiveQuery(() => db.activities.toArray(), [], []);
   const books = useLiveQuery(() => db.books.toArray(), [], []);
   const weekSetting = useLiveQuery(() => db.settings.get("weekStart"), [], undefined);
+  const quickLogSetting = useLiveQuery(() => db.settings.get("quickLog"), [], undefined);
 
   const weekStartsOn: 0 | 1 = weekSetting?.value === "sunday" ? 0 : 1;
   const grouped = useMemo(() => groupByDate(activities), [activities]);
@@ -61,8 +63,9 @@ export function CalendarPage() {
   const monthEntries = monthKeys.reduce((sum, key) => sum + (grouped.get(key) ?? []).length, 0);
   const monthActiveDays = monthKeys.filter((key) => (grouped.get(key) ?? []).length > 0).length;
   const enabled = disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt);
+  const dailyTargets = dailyTargetDisciplines(enabled, normalizeQuickLog(quickLogSetting?.value));
   const quitDiscs = enabled.filter(isQuitDiscipline);
-  const metOnDay = enabled.filter((discipline) => progressForDate(discipline, grouped, anchor, weekStartsOn).met).length;
+  const metOnDay = dailyTargets.filter((discipline) => progressForDate(discipline, grouped, anchor, weekStartsOn).met).length;
   const quitStatusLabel = (status: ReturnType<typeof quitDayStatus>) =>
     status === "success" ? "Clean day" : status === "logged" ? "Logged" : status === "in_progress" ? "In progress" : status === "before" ? "Not started" : "—";
   const quitStatusTone = (status: ReturnType<typeof quitDayStatus>) =>
@@ -151,7 +154,7 @@ export function CalendarPage() {
           <div className="stat-grid">
             <StatTile label="Activities" value={dayActivities.length} />
             <StatTile label="Disciplines" value={new Set(dayActivities.map((activity) => activity.disciplineId)).size} />
-            <StatTile label="Targets met" value={`${metOnDay} / ${enabled.length}`} />
+            <StatTile label="Targets met" value={`${metOnDay} / ${dailyTargets.length}`} />
           </div>
           {quitDiscs.length ? (
             <Card className="p-4 sm:p-5">
@@ -214,7 +217,7 @@ export function CalendarPage() {
           <div className="stat-grid">
             <StatTile label="This week" value={week.reduce((sum, key) => sum + (grouped.get(key) ?? []).length, 0)} note="entries" />
             <StatTile label="Active days" value={week.filter((key) => (grouped.get(key) ?? []).length > 0).length} note="of 7" />
-            <StatTile label="Targets met today" value={`${metOnDay} / ${enabled.length}`} />
+            <StatTile label="Targets met today" value={`${metOnDay} / ${dailyTargets.length}`} />
           </div>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
             {week.map((key) => {

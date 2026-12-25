@@ -24,6 +24,8 @@ export function DisciplineCard({
   discipline,
   progress,
   quit,
+  justTrack = false,
+  justTrackSummary,
   dateLabel,
   onOpen,
   compact = false
@@ -31,6 +33,9 @@ export function DisciplineCard({
   discipline: Discipline;
   progress: ProgressSummary;
   quit?: QuitStats;
+  /** Just Track items show what was logged, never a missed target. */
+  justTrack?: boolean;
+  justTrackSummary?: string;
   dateLabel: string;
   onOpen: () => void;
   compact?: boolean;
@@ -38,6 +43,37 @@ export function DisciplineCard({
   const isMoment = discipline.tracking === "moment";
   const habit = isQuitDiscipline(discipline) ? quitHabitName(discipline) : "";
   const pct = quit ? quit.cleanPct : progress.pct;
+  if (justTrack) {
+    return (
+      <button type="button" onClick={onOpen} className="pressable group block h-full w-full text-left">
+        <Card className="flex h-full flex-col p-4 transition-[transform,background-color,border-color] duration-200 ease-[var(--ease-soft)] group-hover:border-white/[0.12] group-hover:bg-[#1c1c20] lg:group-hover:-translate-y-0.5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-[10rem]">
+              <h3 className="break-words text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white">{discipline.name}</h3>
+              <p className="mt-0.5 break-words text-[11.5px] leading-snug text-white/40">{discipline.description}</p>
+            </div>
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.06] bg-black/20"
+              style={{ color: discipline.color }}
+            >
+              <DisciplineIcon name={discipline.icon} size={14} />
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 break-words text-[10.5px] leading-snug text-white/40">
+              {justTrackSummary ?? "No entries today"}
+            </span>
+            <Pill tone="neutral" className="shrink-0">Just Track</Pill>
+          </div>
+          <div className="mt-auto flex justify-end pt-3">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-white/35 transition-colors group-hover:text-white/70">
+              Open <ArrowUpRight size={11} />
+            </span>
+          </div>
+        </Card>
+      </button>
+    );
+  }
 
   // Compact: the Today list. One name, one line of detail, one bar. Nothing repeats.
   if (compact) {

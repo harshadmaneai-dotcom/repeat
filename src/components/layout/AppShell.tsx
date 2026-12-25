@@ -5,6 +5,7 @@ import { BarChart3, CalendarDays, Layers, Settings, Sun } from "lucide-react";
 import { db } from "../../lib/db";
 import { cn } from "../../lib/utils";
 import { disciplinePath, withoutSleepCompanion } from "../../lib/nav";
+import { rememberScroll, savedScroll } from "../../lib/scrollMemory";
 import { DisciplineIcon } from "../ui/discipline-icon";
 import { UpdateBanner } from "./UpdateBanner";
 import { ActiveSessionNotifier } from "./ActiveSessionNotifier";
@@ -39,6 +40,7 @@ function Logo({ compact = false }: { compact?: boolean }) {
 export function AppShell() {
   const location = useLocation();
   const bottomNavRef = useRef<HTMLElement>(null);
+  const pathRef = useRef(location.pathname);
   const disciplines = useLiveQuery(
     () => db.disciplines.orderBy("sortOrder").toArray(),
     [],
@@ -48,9 +50,17 @@ export function AppShell() {
     disciplines.filter((discipline) => discipline.enabled && !discipline.archivedAt)
   );
 
-  // A new screen starts at the top, never halfway down the last one.
+  // Keep each screen's scroll position, so opening a Quick Log shortcut and
+  // coming back to Today lands exactly where the user left it.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const onScroll = () => rememberScroll(pathRef.current, window.scrollY);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    pathRef.current = location.pathname;
+    window.scrollTo(0, savedScroll(location.pathname));
   }, [location.pathname]);
 
   // The bottom nav grows when large text wraps a label. Keep page clear of it.

@@ -132,12 +132,17 @@ let currentViewport: KeyboardViewport = DEFAULT_VIEWPORT;
 let nativeHandle: PluginListenerHandle | null = null;
 const subscribers = new Set<() => void>();
 
+export function usesNativeAndroidKeyboard(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+}
+
 function publish(next: KeyboardViewport) {
+  const previous = currentViewport;
   if (
-    next.height === currentViewport.height &&
-    next.top === currentViewport.top &&
-    next.inset === currentViewport.inset &&
-    next.keyboardOpen === currentViewport.keyboardOpen
+    next.height === previous.height &&
+    next.top === previous.top &&
+    next.inset === previous.inset &&
+    next.keyboardOpen === previous.keyboardOpen
   ) {
     return;
   }
@@ -146,6 +151,16 @@ function publish(next: KeyboardViewport) {
     const root = document.documentElement;
     root.style.setProperty("--keyboard-inset", `${next.keyboardOpen ? next.inset : 0}px`);
     root.dataset.keyboard = next.keyboardOpen ? "true" : "false";
+  }
+  // Android resizes the WebView itself, so modals follow it with fixed inset-0.
+  // Notify React only when the keyboard opens or closes or its final inset changes,
+  // not on every size frame during the slide animation.
+  if (
+    usesNativeAndroidKeyboard() &&
+    next.keyboardOpen === previous.keyboardOpen &&
+    next.inset === previous.inset
+  ) {
+    return;
   }
   for (const notify of subscribers) notify();
 }
